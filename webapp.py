@@ -29,6 +29,8 @@ from sales import price_for
 from common import get_api, get_panel, load_config, new_panel_id, update_config, RebeccaClient
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)      # آدرس درخواست‌های httpx شامل توکن ربات است؛ در لاگ نیاید
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("rebecca.web")
 
 INDEX = os.path.join(C.BASE_DIR, "index.html")
@@ -515,7 +517,7 @@ async def report_list(day: str = "today", date_from: str = Query("", alias="from
 
 
 class SaleEventReq(BaseModel):
-    eid: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9_|\-]+$")
+    eid: str = Field(min_length=3, max_length=400, pattern=r"^[^\x00-\x1f\x7f]+$")        # شناسه = نوع|نام‌کاربری|زمان؛ نام کاربری می‌تواند . @ + و … داشته باشد
     op: str = Field(pattern="^(hide|show|edit|reset)$")        # hide=حذف از گزارش | show=بازگرداندن | edit=ویرایش | reset=لغو ویرایش
     gb: int | None = Field(default=None, ge=1, le=100000)
     months: int | None = Field(default=None, ge=1, le=2)
