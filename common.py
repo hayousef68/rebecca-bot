@@ -31,6 +31,18 @@ log = logging.getLogger("rebecca")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.environ.get("REBECCA_CONFIG") or os.path.join(BASE_DIR, "config.json")
+
+import chainlog as _chain          # لاگ زنجیره‌ای (دفتر کل کیف پول + Audit)
+import rbac                        # نقش‌ها و مجوزهای همکاران
+import secretbox as _sbox          # رمزگذاری Secretها در config.json
+import sessions as _sess           # نشست‌های سمت سرور
+
+_DATA_DIR = os.path.dirname(os.path.abspath(CONFIG_FILE))
+import contextvars
+actor_var: contextvars.ContextVar[str] = contextvars.ContextVar("rebecca_actor", default="")   # نام همکار درخواست جاری (برای Audit)
+_ledger = _chain.ChainLog(os.path.join(_DATA_DIR, "ledger.jsonl"))
+_auditlog = _chain.ChainLog(os.path.join(_DATA_DIR, "audit.jsonl"))
+_sessions = _sess.SessionStore(os.path.join(_DATA_DIR, "sessions.json"))
 GB = 1024 ** 3
 REP_NOTE_MAX = 100
 WALLET_LOG_MAX = 100
@@ -97,7 +109,7 @@ DEFAULT_CFG = {
                  "activate_unpaid": False, "rep_buy_paid": False},
     "reminders": {"enabled": True, "hour": 10, "days": 3, "low_pct": 10},
     "unpaid": {"hours": 24, "pending": {}},   # تمدیدهای «واریز نشده»: pending = {panel_id: {username: {"due": ts, "set": ts}}}
-    "web": {"user": "admin", "salt": "", "hash": "", "secret": "", "totp": "", "totp_pending": "", "totp_last": 0, "recovery": [], "known_ips": []},
+    "web": {"user": "admin", "salt": "", "hash": "", "secret": "", "totp": "", "totp_pending": "", "totp_last": 0, "recovery": [], "known_ips": [], "staff": {}},
     "security": {"wallet_code_threshold": 2000000},   # شارژ/کسر/تأییدِ بالاتر از این مبلغ (تومان) با ورود دومرحله‌ای، کد 2FA جداگانه می‌خواهد
     "login_log": [],     # تلاش‌های ورود (موفق/ناموفق) با IP: [{ts, ip, user, ok, why}]
     "reps": {},          # نمایندگان: {id: {name, label, salt, hash, blocked, created}}
@@ -464,7 +476,11 @@ def _normalize(data: dict) -> dict:
         thr = max(0, int(sec.get("wallet_code_threshold", 2000000)))
     except (TypeError, ValueError):
         thr = 2000000
-    cfg["security"] = {"wallet_code_threshold": thr}
+    try:
+        idle = max(0, min(10080, int(sec.get("session_idle_min", SESSION_IDLE_DEFAULT_MIN))))
+    except (TypeError, ValueError):
+        idle = SESSION_IDLE_DEFAULT_MIN
+    cfg["security"] = {"wallet_code_threshold": thr, "session_idle_min": idle}
     cfg["login_log"] = [{"ts": float(x.get("ts") or 0), "ip": str(x.get("ip") or "")[:64], "user": str(x.get("user") or "")[:60], "ok": bool(x.get("ok")), "why": str(x.get("why") or "")[:60]}
                         for x in (cfg.get("login_log") if isinstance(cfg.get("login_log"), list) else []) if isinstance(x, dict)][-300:]
     ssl_cfg = copy.deepcopy(DEFAULT_CFG["ssl"])
@@ -697,6 +713,8 @@ def _cached_cfg() -> dict:
                         data = json.load(f)
                 except (OSError, ValueError) as e:
                     log.error("config.json قابل خواندن نیست: %s", e)
+                if data:                              # Secretهای رمزشده باز می‌شوند (خطا = قطع؛ هرگز با کانفیگ خالی ادامه نده)
+                    data = _sbox.reveal(data, CONFIG_FILE)
             _cache["data"] = _normalize(data)
             _cache["sig"] = sig
         return _cache["data"]
@@ -720,7 +738,7 @@ def save_config(cfg: dict) -> None:
         fd, tmp = tempfile.mkstemp(dir=d, prefix=".cfg-")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(json.dumps(cfg, ensure_ascii=False, separators=(",", ":")))     # فشرده و یک‌جا: چندین برابر سریع‌تر از json.dump با indent
+                f.write(json.dumps(_sbox.protect(cfg, CONFIG_FILE), ensure_ascii=False, separators=(",", ":")))     # فشرده و یک‌جا: چندین برابر سریع‌تر از json.dump با indent
                 f.flush()
                 os.fsync(f.fileno())          # قبل از جایگزینی روی دیسک بنشیند (قطع برق وسط تراکنش مالی)
             os.chmod(tmp, 0o600)
@@ -729,12 +747,76 @@ def save_config(cfg: dict) -> None:
             if os.path.exists(tmp):
                 os.unlink(tmp)
         _cache["data"] = None
+    _ledger_mirror(cfg)
+
+
+_LEDGER_TAIL = 60
+
+
+def _ledger_entries(cfg: dict, tail: int | None):
+    wt = cfg.get("wallet_tx") or []
+    st = (cfg.get("shop") or {}).get("tx") or []
+    if tail:
+        wt, st = wt[-tail:], st[-tail:]
+    for t in wt:
+        yield "rep:" + str(t.get("id")), "rep", str(t.get("rid", "")), t
+    for t in st:
+        yield "shop:" + str(t.get("id")), "customer", str(t.get("uid", "")), t
+
+
+def _ledger_rec(kind: str, acct: str, t: dict) -> dict:
+    amt, after = int(t.get("amount") or 0), int(t.get("balance") or 0)
+    return {"acct_type": kind, "acct": acct, "kind": str(t.get("kind", "")), "amount": amt,
+            "before": after - amt, "after": after, "txid": str(t.get("id", "")), "orig_ts": t.get("ts")}
+
+
+def _ledger_mirror(cfg: dict) -> None:
+    """هر تراکنش تازه‌ی کیف پول (نماینده‌ها و مشتری‌های فروشگاه) را در دفتر کل زنجیره‌ای هم ثبت می‌کند.
+    کلید یکتا = شناسه‌ی تراکنش؛ پس ثبت دوباره بی‌اثر است. شکست این بخش هرگز ذخیره‌ی کانفیگ یا عملیات مالی را خراب نمی‌کند."""
+    try:
+        ents = list(_ledger_entries(cfg, _LEDGER_TAIL))
+        todo = _ledger.missing(k for k, *_ in ents)
+        for key, kind, acct, t in ents:
+            if key in todo:
+                _ledger.append(_ledger_rec(kind, acct, t), key=key)
+    except Exception:  # noqa: BLE001
+        log.exception("ledger mirror")
+
+
+def ledger_backfill() -> int:
+    """تراکنش‌های قبلیِ داخل config.json را (idempotent) به دفتر کل می‌آورد. تعداد افزوده‌شده را برمی‌گرداند."""
+    cfg = load_config_ro()
+    n = 0
+    for key, kind, acct, t in sorted(_ledger_entries(cfg, None), key=lambda e: e[3].get("ts", 0)):
+        _, dup = _ledger.append({**_ledger_rec(kind, acct, t), "backfill": True}, key=key)
+        n += 0 if dup else 1
+    return n
+
+
+def ledger_check(cfg: dict | None = None) -> dict:
+    """زنجیره را بررسی و آخرین موجودیِ دفتر کل را با موجودی فعلی نماینده‌ها مقایسه می‌کند."""
+    cfg = cfg or load_config_ro()
+    res = _ledger.verify()
+    last: dict[str, int] = {}
+    for r in _ledger.iter_records():
+        if r.get("acct_type") == "rep" and "_corrupt" not in r:
+            last[r["acct"]] = r["after"]
+    diffs = [{"rid": rid, "ledger": bal, "config": cfg["reps"][rid]["balance"]}
+             for rid, bal in last.items() if rid in cfg["reps"] and cfg["reps"][rid]["balance"] != bal]
+    return {**res, "mismatch": diffs}
 
 
 def config_backup_bytes() -> bytes:
     """محتوای فعلی config.json برای بکاپ."""
     with open(CONFIG_FILE, "rb") as f:
-        return f.read()
+        raw = f.read()
+    try:                                   # بکاپ قابل‌حمل به سرور دیگر: Secretها باز می‌شوند (کلید secret.key همراه بکاپ نیست)
+        d = json.loads(raw)
+        if isinstance(d, dict):
+            return json.dumps(_sbox.reveal(d, CONFIG_FILE), ensure_ascii=False, separators=(",", ":")).encode()
+    except ValueError:
+        pass
+    return raw
 
 
 # ───────────────────────────── رمزنگاری بکاپ ─────────────────────────────
@@ -1099,6 +1181,7 @@ def preserve_security(new: dict, cur: dict) -> None:
         for k in ("totp", "totp_pending", "totp_last", "recovery"):
             new["web"][k] = cur["web"][k]
     new["web"]["known_ips"] = cur["web"]["known_ips"]
+    new["web"]["staff"] = cur["web"].get("staff") or {}        # همکاران جزو امنیت‌اند؛ بکاپ قدیمی‌تر نباید حذف/برگردانشان کند
     new["security"] = cur["security"]
 
 
@@ -1133,6 +1216,7 @@ def login_log_add(ip: str, user: str, ok: bool, why: str = "") -> bool:
 # ─────────────────────── نشست ورود (کوکی امضاشده) ───────────────────────
 SESSION_SHORT = 12 * 3600
 SESSION_LONG = 30 * 86400
+SESSION_IDLE_DEFAULT_MIN = 120          # بی‌کاری بیش از این (دقیقه) ← نشست «بدون مرا به خاطر بسپار» تمام می‌شود؛ ۰ = خاموش
 
 
 def _session_key() -> bytes | None:
@@ -1150,31 +1234,150 @@ def _session_key() -> bytes | None:
     return f"{w['secret']}|{w['hash']}".encode()
 
 
-def make_session(user: str, long: bool = False) -> tuple[str, int]:
+def _idle_seconds() -> int:
+    try:
+        return max(0, int(load_config_ro()["security"].get("session_idle_min", SESSION_IDLE_DEFAULT_MIN))) * 60
+    except (TypeError, ValueError):
+        return SESSION_IDLE_DEFAULT_MIN * 60
+
+
+def make_session(user: str, long: bool = False, ip: str = "", ua: str = "", role: str = "owner") -> tuple[str, int]:
     key = _session_key()
     if key is None:
         raise ValueError("رمز وب‌پنل تنظیم نشده است.")
     ttl = SESSION_LONG if long else SESSION_SHORT
+    sid = _sessions.create(user, role, ttl, long, ip, ua)
     exp = int(time.time()) + ttl
-    body = f"{user}|{exp}"
+    body = f"{user}|{exp}|{sid}"
     import hmac
     sig = hmac.new(key, body.encode(), hashlib.sha256).hexdigest()
     return f"{body}|{sig}", ttl
 
 
-def check_session(token: str) -> str | None:
-    """نام کاربر را برمی‌گرداند اگر نشست معتبر باشد."""
+def session_info(token: str) -> dict | None:
+    """نشست معتبر ← {user, role, sid, ...}؛ وگرنه None. نقش از کانفیگِ فعلی خوانده می‌شود (نه از توکن)،
+    پس حذف همکار یا تغییر نقش‌اش فوراً اثر می‌کند."""
     import hmac
     try:
-        user, exp, sig = token.rsplit("|", 2)
+        user, exp, sid, sig = token.rsplit("|", 3)
         key = _session_key()
         if key is None or int(exp) < time.time():
             return None
-        good = hmac.new(key, f"{user}|{exp}".encode(), hashlib.sha256).hexdigest()
-        if hmac.compare_digest(sig, good) and secrets.compare_digest(user.encode(), str(load_config_ro()["web"].get("user", "admin")).encode()):
-            return user
+        good = hmac.new(key, f"{user}|{exp}|{sid}".encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, good):
+            return None
     except (ValueError, AttributeError):
+        return None
+    rec = _sessions.check(sid, _idle_seconds())
+    if not rec or rec.get("user") != user:
+        return None
+    w = load_config_ro()["web"]
+    if rec.get("role") == "owner":
+        if not secrets.compare_digest(user.encode(), str(w.get("user", "admin")).encode()):
+            return None
+        return dict(rec, user=user, role="owner")
+    st = (w.get("staff") or {}).get(user)
+    if not st or st.get("disabled") or st.get("role") not in rbac.STAFF_ROLES:
+        return None
+    return dict(rec, user=user, role=st["role"])
+
+
+def check_session(token: str) -> str | None:
+    """نام کاربر را برمی‌گرداند اگر نشست معتبر باشد (مالک یا همکار)."""
+    info = session_info(token)
+    return info["user"] if info else None
+
+
+def session_revoke_token(token: str) -> None:
+    try:
+        sid = token.rsplit("|", 3)[2]
+        _sessions.revoke(sid)
+    except (IndexError, AttributeError):
         pass
+
+
+def sessions_list() -> list[dict]:
+    return _sessions.list(_idle_seconds())
+
+
+def session_revoke(sid: str) -> bool:
+    return _sessions.revoke(sid)
+
+
+def sessions_revoke_all(keep: str = "") -> int:
+    return _sessions.revoke_all(keep=keep)
+
+
+# ─────────────────────── همکاران (نقش‌های محدود) ───────────────────────
+STAFF_NAME_RE = re.compile(r"[A-Za-z0-9_.@-]{3,32}")
+
+
+def staff_list() -> list[dict]:
+    st = load_config_ro()["web"].get("staff") or {}
+    return [{"name": n, "role": r.get("role"), "role_fa": rbac.ROLES.get(r.get("role"), "؟"), "label": r.get("label", ""),
+             "disabled": bool(r.get("disabled")), "created": r.get("created", 0)} for n, r in sorted(st.items())]
+
+
+def staff_add(name: str, role: str, password: str, label: str = "") -> dict:
+    name = str(name).strip()
+    if not STAFF_NAME_RE.fullmatch(name):
+        raise ValueError("نام کاربری: ۳ تا ۳۲ کاراکتر انگلیسی/عدد/_.-@")
+    if role not in rbac.STAFF_ROLES:
+        raise ValueError("نقش نامعتبر است.")
+    if len(password) < 8:
+        raise ValueError("رمز باید حداقل ۸ کاراکتر باشد.")
+
+    def mut(c):
+        w = c["web"]
+        if name.lower() == str(w.get("user", "admin")).lower() or name in (w.get("staff") or {}):
+            raise ValueError("این نام کاربری قبلاً استفاده شده است.")
+        if any(r["name"].lower() == name.lower() for r in c["reps"].values()):
+            raise ValueError("این نام کاربری برای یک نماینده استفاده شده است.")
+        w.setdefault("staff", {})[name] = {"role": role, "label": str(label)[:60], "created": int(time.time()), **hash_password(password)}
+    update_config(mut)
+    audit_event("ادمین وب‌پنل", "ساخت همکار", name, f"نقش: {rbac.ROLES[role]}", cat="sys")
+    return {"name": name, "role": role}
+
+
+def staff_update(name: str, *, role: str | None = None, password: str | None = None, disabled: bool | None = None) -> None:
+    if role is not None and role not in rbac.STAFF_ROLES:
+        raise ValueError("نقش نامعتبر است.")
+    if password is not None and len(password) < 8:
+        raise ValueError("رمز باید حداقل ۸ کاراکتر باشد.")
+
+    def mut(c):
+        r = (c["web"].get("staff") or {}).get(name)
+        if not r:
+            raise ValueError("همکار پیدا نشد.")
+        if role is not None:
+            r["role"] = role
+        if password is not None:
+            r.update(hash_password(password))
+        if disabled is not None:
+            r["disabled"] = bool(disabled)
+    update_config(mut)
+    if password is not None or disabled:
+        _sessions.revoke_all(user=name)
+    audit_event("ادمین وب‌پنل", "ویرایش همکار", name,
+                ", ".join(x for x in (f"نقش: {rbac.ROLES.get(role)}" if role else "", "رمز جدید" if password else "", ("غیرفعال" if disabled else "فعال") if disabled is not None else "") if x), cat="sys")
+
+
+def staff_delete(name: str) -> None:
+    def mut(c):
+        if name not in (c["web"].get("staff") or {}):
+            raise ValueError("همکار پیدا نشد.")
+        c["web"]["staff"].pop(name)
+    update_config(mut)
+    _sessions.revoke_all(user=name)
+    audit_event("ادمین وب‌پنل", "حذف همکار", name, cat="sys")
+
+
+def staff_login(name: str, pw: str) -> str | None:
+    """نقش همکار را برمی‌گرداند اگر رمز درست و حساب فعال باشد."""
+    r = (load_config_ro()["web"].get("staff") or {}).get(name)
+    if r and not r.get("disabled") and verify_password(pw, r):
+        return r["role"] if r.get("role") in rbac.STAFF_ROLES else None
+    verify_password(pw, {"salt": "00", "hash": "00", "iter": PBKDF2_ITERS})      # زمان پاسخ برای نام‌های ناموجود تقریباً یکسان
     return None
 
 
@@ -1451,7 +1654,8 @@ def audit_event(actor: str, action: str, target: str = "", details: str = "", am
     try:
         actor = str(actor or "نامشخص")
         if actor == "ادمین وب‌پنل":
-            actor = f"ادمین وب‌پنل ({load_config_ro().get('web', {}).get('user', 'admin')})"
+            who = actor_var.get()                          # همکار با نقش محدود ← به نام خودش ثبت شود، نه مالک
+            actor = who or f"ادمین وب‌پنل ({load_config_ro().get('web', {}).get('user', 'admin')})"
         elif actor in ("نماینده", "عملیات نماینده"):
             rep = load_config_ro().get("reps", {}).get(str(target), {})
             if rep:
@@ -1469,6 +1673,10 @@ def audit_event(actor: str, action: str, target: str = "", details: str = "", am
             c.setdefault("audit_log", []).append(rec)
             c["audit_log"] = c["audit_log"][-AUDIT_MAX:]
         update_config(mut)
+        try:                                    # نسخه‌ی ضدِ دست‌کاری (زنجیره‌ی هش)؛ لاگ داخل config برای UI می‌ماند
+            _auditlog.append(rec)
+        except Exception:  # noqa: BLE001
+            log.exception("audit chain")
     except Exception:  # noqa: BLE001
         log.exception("audit_event")
 
@@ -1570,6 +1778,12 @@ def wallet_adjust_ex(rid: str, amount: int = 0, kind: str = "charge", note: str 
         out.update(balance=nb, dup=False, txid=txid, amount=amount)
 
     update_config(mut)
+    if not out.get("dup") and not out.get("txid") and out.get("amount"):      # بدون شناسه‌ی تراکنش (شارژ/کسر دستی) ← تراکنشی در wallet_tx نیست؛ مستقیم در دفتر کل
+        try:
+            _ledger.append({"acct_type": "rep", "acct": rid, "kind": kind, "amount": int(out["amount"]),
+                            "before": int(out["balance"]) - int(out["amount"]), "after": int(out["balance"]), "txid": "", "note": str(note)[:200]})
+        except Exception:  # noqa: BLE001
+            log.exception("ledger direct")
     if not out.get("dup"):
         try:                                                     # شکست لاگ ممیزی نباید عملیات مالیِ انجام‌شده را خراب کند
             audit_event("ادمین وب‌پنل" if kind in ("charge", "deduct") else "عملیات نماینده", "تغییر کیف پول", rid,
@@ -2652,8 +2866,52 @@ def _cli(argv):
     s_.add_argument("action", choices=["off", "status"])
     t_ = sp.add_parser("twofa")
     t_.add_argument("action", choices=["off", "status"])
+    lg = sp.add_parser("ledger")
+    lg.add_argument("action", choices=["verify", "backfill"])
+    sp.add_parser("rotate-keys")
+    sf = sp.add_parser("staff")
+    sf.add_argument("action", choices=["list", "add", "passwd", "disable", "enable", "delete"])
+    sf.add_argument("name", nargs="?", default="")
+    sf.add_argument("--role", default="viewer", choices=list(rbac.STAFF_ROLES))
+    sf.add_argument("--label", default="")
     a = p.parse_args(argv)
 
+    if a.cmd == "ledger":
+        if a.action == "backfill":
+            print(f"LEDGER_ADDED={ledger_backfill()}")
+        r = ledger_check()
+        print(f"LEDGER_OK={'yes' if r['ok'] else 'no'}\nLEDGER_RECORDS={r['count']}\nLEDGER_REASON={r['reason']}\nLEDGER_BALANCE_MISMATCH={len(r['mismatch'])}")
+        sys.exit(0 if r["ok"] else 2)
+    if a.cmd == "rotate-keys":
+        v = _sbox.rotate(CONFIG_FILE)
+        save_config(load_config())                 # با کلید جدید دوباره رمز می‌شود
+        print(f"KEY_VERSION={v}")
+        return
+    if a.cmd == "staff":
+        pw = os.environ.get("REBECCA_STAFF_PASSWORD", "")
+        if a.action == "list":
+            for r in staff_list():
+                print(f"{r['name']}\t{r['role']}\t{'disabled' if r['disabled'] else 'active'}\t{r['label']}")
+            return
+        if not a.name:
+            sys.exit("نام همکار را بدهید.")
+        if a.action == "add":
+            gen = not pw
+            pw = pw or secrets.token_urlsafe(10)
+            staff_add(a.name, a.role, pw, a.label)
+            print(f"STAFF={a.name}\nROLE={a.role}" + (f"\nPASSWORD={pw}" if gen else ""))
+        elif a.action == "passwd":
+            gen = not pw
+            pw = pw or secrets.token_urlsafe(10)
+            staff_update(a.name, password=pw)
+            print(f"STAFF={a.name}" + (f"\nPASSWORD={pw}" if gen else ""))
+        elif a.action in ("disable", "enable"):
+            staff_update(a.name, disabled=(a.action == "disable"))
+            print(f"STAFF={a.name}\nSTATE={a.action}d")
+        else:
+            staff_delete(a.name)
+            print(f"STAFF_DELETED={a.name}")
+        return
     cfg = load_config()
     out = {}
     if a.cmd == "ssl":

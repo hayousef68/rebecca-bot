@@ -19,6 +19,7 @@ from telegram import Bot
 from telegram.error import Forbidden, RetryAfter, TelegramError
 
 import common as C
+import rbac
 import checker
 import ops
 import sales
@@ -128,6 +129,28 @@ class _SlowLog:
                 log.warning("SLOW %s %s %.2fs", scope.get("method", "?"), scope.get("path"), dt)
 
 
+class _ActorCtx:
+    """نام همکارِ درخواست‌های تغییردهنده را در contextvar می‌گذارد تا لاگ فعالیت به نام خودش ثبت شود
+    (مالک بدون تغییر «ادمین وب‌پنل (نام)» می‌ماند). ASGI خالص تا متغیر به endpoint هم برسد."""
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS") and scope.get("path", "").startswith("/api/"):
+            tok = ""
+            for k, v in scope.get("headers") or []:
+                if k == b"cookie":
+                    for part in v.decode("latin-1").split(";"):
+                        n, _, val = part.strip().partition("=")
+                        if n == COOKIE:
+                            tok = val
+            info = await asyncio.to_thread(C.session_info, tok) if tok else None
+            if info and info["role"] != "owner":
+                C.actor_var.set(f"همکار ({rbac.ROLES.get(info['role'], '')}): {info['user']}")
+        return await self.inner(scope, receive, send)
+
+
+app.add_middleware(_ActorCtx)
 app.add_middleware(_SlowLog)
 from secheaders import SecurityHeaders          # noqa: E402
 app.add_middleware(SecurityHeaders)
@@ -169,8 +192,14 @@ def guard(request: Request):
     if not C.web_configured():
         raise HTTPException(503, "رمز وب‌پنل تنظیم نشده است. روی سرور اجرا کنید: rebecca-bot passwd")
     tok = request.cookies.get(COOKIE, "")
-    if not (tok and C.check_session(tok)) and not _basic_ok(request):
+    info = C.session_info(tok) if tok else None
+    if not info and not _basic_ok(request):
         raise HTTPException(401, "نشست شما تمام شده؛ دوباره وارد شوید.")
+    role = info["role"] if info else "owner"                 # Basic فقط برای مالک است
+    if role != "owner" and not rbac.allowed(role, request.method, request.url.path):
+        raise HTTPException(403, "این کار با نقش شما مجاز نیست.")
+    request.state.actor = info["user"] if info else "owner"
+    request.state.role = role
     # ضد CSRF: مرورگر بدون preflight نمی‌تواند هدر سفارشی بفرستد
     if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "rebecca":
         raise HTTPException(403, "درخواست نامعتبر.")
@@ -311,6 +340,12 @@ async def login(r: LoginReq, request: Request):
     user = r.user.strip()
     secure = _is_https(request)
     if not await asyncio.to_thread(C.check_web_login, user, r.password):      # PBKDF2 سنگین است؛ حلقه‌ی رویداد را نمی‌بندد
+        srole = await asyncio.to_thread(C.staff_login, user, r.password)       # شاید همکار (نقش محدود) باشد
+        if srole:
+            _fails.pop(ip, None)
+            await _log_login(ip, user, True, "staff")
+            tok, ttl = C.make_session(user, r.remember, ip=ip, ua=request.headers.get("user-agent", ""), role=srole)
+            return _admin_cookie(JSONResponse({"ok": True, "role": "admin", "staff_role": srole}), tok, ttl, secure)
         st, rid = await asyncio.to_thread(C.rep_login, user, r.password)      # شاید نماینده باشد
         if st in ("locked", "locked_now"):
             if st == "locked_now":
@@ -337,7 +372,7 @@ async def login(r: LoginReq, request: Request):
         return {"ok": True, "need_code": True, "pre": C.make_pre_token(user, r.remember)}
     _fails.pop(ip, None)
     await _log_login(ip, user, True, "admin")
-    tok, ttl = C.make_session(user, r.remember)
+    tok, ttl = C.make_session(user, r.remember, ip=ip, ua=request.headers.get("user-agent", ""))
     return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, secure)
 
 
@@ -365,12 +400,15 @@ async def login_2fa(r: Login2Req, request: Request):
         raise HTTPException(401, "کد اشتباه یا قبلاً استفاده شده است. کد جدید اپلیکیشن (یا یک کد بازیابی) را وارد کنید.")
     _fails.pop(ip, None)
     await _log_login(ip, user, True, "admin")
-    tok, ttl = C.make_session(user, remember)
+    tok, ttl = C.make_session(user, remember, ip=ip, ua=request.headers.get("user-agent", ""))
     return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, _is_https(request))
 
 
 @app.post("/api/logout")
-async def logout():
+async def logout(request: Request):
+    tok = request.cookies.get(COOKIE, "")
+    if tok:
+        await asyncio.to_thread(C.session_revoke_token, tok)             # نشست سمت سرور هم باطل شود، نه فقط کوکی
     resp = JSONResponse({"ok": True})
     resp.delete_cookie(COOKIE, path="/")
     resp.delete_cookie(COOKIE_REP, path="/")
@@ -381,8 +419,9 @@ async def logout():
 async def me(request: Request):
     """نقش نشست فعلی: admin یا rep (برای انتخاب رابط)."""
     tok, rt = request.cookies.get(COOKIE, ""), request.cookies.get(COOKIE_REP, "")
-    if tok and C.check_session(tok):
-        return {"role": "admin"}
+    info = C.session_info(tok) if tok else None
+    if info:                                      # role=admin برای سازگاری با رابط فعلی؛ نقش واقعی در staff_role
+        return {"role": "admin", "staff_role": info["role"], "actions": rbac.actions_of(info["role"]) if info["role"] != "owner" else ["*"]}
     rr = C.check_rep_session(rt) if rt else None
     if rr:
         return {"role": "rep", "name": rr[1]["name"], "label": rr[1]["label"]}
@@ -1587,6 +1626,82 @@ class PwReq(BaseModel):
     password: str = Field(max_length=256)
 
 
+# ─────────── نشست‌ها و همکاران (فقط مالک؛ در جدول rbac نیستند ← برای همکار 403) ───────────
+@app.get("/api/security/sessions", dependencies=[Depends(guard)])
+async def sessions_get(request: Request):
+    cur = ""
+    tok = request.cookies.get(COOKIE, "")
+    info = C.session_info(tok) if tok else None
+    if info:
+        cur = info["sid"]
+    rows = await asyncio.to_thread(C.sessions_list)
+    return {"sessions": [{"sid": r["sid"], "user": r["user"], "role": r.get("role", "owner"), "ip": r.get("ip", ""), "ua": r.get("ua", ""),
+                          "created": int(r.get("created", 0)), "seen": int(r.get("seen", 0)), "long": bool(r.get("long")),
+                          "current": r["sid"] == cur} for r in rows]}
+
+
+class SidReq(BaseModel):
+    sid: str = Field(max_length=80)
+
+
+@app.post("/api/security/sessions/revoke", dependencies=[Depends(guard)])
+async def sessions_revoke(r: SidReq):
+    ok = await asyncio.to_thread(C.session_revoke, r.sid)
+    _audit("ادمین وب‌پنل", "لغو نشست", r.sid[:8], "", cat="sys")
+    return {"ok": ok}
+
+
+@app.post("/api/security/sessions/revoke-all", dependencies=[Depends(guard)])
+async def sessions_revoke_all(request: Request):
+    tok = request.cookies.get(COOKIE, "")
+    info = C.session_info(tok) if tok else None
+    n = await asyncio.to_thread(C.sessions_revoke_all, info["sid"] if info else "")
+    _audit("ادمین وب‌پنل", "خروج از همه‌ی دستگاه‌ها", "", f"{n} نشست", cat="sys")
+    return {"ok": True, "revoked": n}
+
+
+class StaffReq(BaseModel):
+    name: str = Field(max_length=40)
+    role: str = Field(max_length=20)
+    password: str = Field(max_length=256)
+    label: str = Field(default="", max_length=60)
+    admin_password: str = Field(max_length=256)
+
+
+class StaffEditReq(BaseModel):
+    role: str | None = Field(default=None, max_length=20)
+    password: str | None = Field(default=None, max_length=256)
+    disabled: bool | None = None
+    admin_password: str = Field(max_length=256)
+
+
+@app.get("/api/staff", dependencies=[Depends(guard)])
+async def staff_get():
+    return {"staff": C.staff_list(), "roles": {k: v for k, v in rbac.ROLES.items() if k != "owner"},
+            "actions": {k: rbac.actions_of(k) for k in rbac.STAFF_ROLES}}
+
+
+@app.post("/api/staff", dependencies=[Depends(guard)])
+async def staff_create(r: StaffReq, request: Request):
+    await _pw_gate(request, r.admin_password)
+    await asyncio.to_thread(C.staff_add, r.name, r.role, r.password, r.label)
+    return {"ok": True}
+
+
+@app.post("/api/staff/{name}", dependencies=[Depends(guard)])
+async def staff_edit(name: str, r: StaffEditReq, request: Request):
+    await _pw_gate(request, r.admin_password)
+    await asyncio.to_thread(lambda: C.staff_update(name, role=r.role, password=r.password, disabled=r.disabled))
+    return {"ok": True}
+
+
+@app.post("/api/staff/{name}/delete", dependencies=[Depends(guard)])
+async def staff_remove(name: str, r: PwReq, request: Request):
+    await _pw_gate(request, r.password)
+    await asyncio.to_thread(C.staff_delete, name)
+    return {"ok": True}
+
+
 class TwoFaConfirmReq(BaseModel):
     code: str = Field(max_length=64)
 
@@ -1629,7 +1744,7 @@ async def twofa_confirm(r: TwoFaConfirmReq, request: Request):
     _audit("ادمین وب‌پنل", "فعال‌سازی ورود دومرحله‌ای", "", "کدهای بازیابی صادر شد")
     _bg_notify("🛡 ورود دومرحله‌ای (2FA) برای وب‌پنل فعال شد.")
     user = str(C.load_config_ro()["web"].get("user", "admin"))
-    tok, ttl = C.make_session(user)                       # کلید نشست عوض شده؛ همین مرورگر وارد بماند
+    tok, ttl = C.make_session(user, ip=_client_ip(request), ua=request.headers.get("user-agent", ""))                       # کلید نشست عوض شده؛ همین مرورگر وارد بماند
     return _admin_cookie(JSONResponse({"ok": True, "codes": codes}), tok, ttl, _is_https(request))
 
 
