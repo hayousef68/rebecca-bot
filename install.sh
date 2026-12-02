@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/hayousef68/rebecca-bot/main}"
 DIR="/opt/rebecca-bot"
-FILES="common.py chainlog.py secretbox.py sessions.py rbac.py doctor.py sales.py shop.py zarinpal.py ops.py tlsutil.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
+FILES="common.py sales.py shop.py zarinpal.py ops.py tlsutil.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
 BOT_UNIT="/etc/systemd/system/rebecca-bot.service"
 WEB_UNIT="/etc/systemd/system/rebecca-webapp.service"
 BIN="/usr/local/bin/rebecca-bot"
@@ -213,11 +213,6 @@ do_uninstall() {
   if [ "$keep" -eq 1 ] && [ -f "$DIR/config.json" ]; then
     cp "$DIR/config.json" /root/rebecca-bot.config.bak.json && chmod 600 /root/rebecca-bot.config.bak.json
     ok "نسخه پشتیبان config: /root/rebecca-bot.config.bak.json"
-    # Secretهای config.json رمزشده‌اند؛ بدون secret.key این نسخه‌ی پشتیبان بی‌فایده است. دفتر کل و لاگ زنجیره‌ای هم نگه داشته می‌شوند.
-    for f in secret.key ledger.jsonl audit.jsonl; do
-      [ -f "$DIR/$f" ] && cp "$DIR/$f" "/root/rebecca-bot.$f.bak" && chmod 600 "/root/rebecca-bot.$f.bak"
-    done
-    [ -f "$DIR/secret.key" ] && ok "کلید رمزگشایی: /root/rebecca-bot.secret.key.bak (همراه config بازگردانی شود)"
   fi
   systemctl disable --now rebecca-bot rebecca-webapp >/dev/null 2>&1 || true
   rm -f "$BOT_UNIT" "$WEB_UNIT" "$BIN"
@@ -260,15 +255,6 @@ do_twofa() {
   esac
 }
 
-do_doctor() {
-  (cd "$DIR" && "$DIR/venv/bin/python" doctor.py "$@")
-}
-
-do_staff() {
-  need_root
-  (cd "$DIR" && "$DIR/venv/bin/python" common.py staff "$@")
-}
-
 main() {
   local cmd="${1:-install}"; shift || true
   case "$cmd" in
@@ -282,10 +268,8 @@ main() {
     unlock)    do_unlock "$@" ;;      # rebecca-bot unlock --rep نام_نماینده
     info)      show_info ;;
     ssl)       do_ssl "$@" ;;
-    doctor)    do_doctor "$@" ;;      # rebecca-bot doctor [--json]
-    staff)     do_staff "$@" ;;       # rebecca-bot staff {list|add NAME --role finance|support|viewer|passwd NAME|disable NAME|enable NAME|delete NAME}
     twofa)     do_twofa "$@" ;;       # rebecca-bot twofa off  (بازیابی اضطراری 2FA)
-    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|twofa|doctor|staff}"; exit 1 ;;
+    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|twofa}"; exit 1 ;;
   esac
 }
 main "$@"
