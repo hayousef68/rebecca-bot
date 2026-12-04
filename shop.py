@@ -1058,6 +1058,8 @@ async def _main_bot_note(text: str) -> None:
 
 
 async def _notify_admins(bot: Bot, text: str, kb=None, photo: str | None = None) -> list[list]:
+    if C.notif_level(text) in ("bad", "warn"):      # فقط هشدارها/خطاها در مرکز اعلان‌ها؛ رسیدهای عادی تاریخچه را پر نکنند
+        C.notif_add(text, "shop")
     sent, missed = [], False
     for a in C.load_config_ro()["admin_ids"]:
         try:

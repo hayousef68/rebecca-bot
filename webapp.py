@@ -448,6 +448,34 @@ async def stats(api: RebeccaClient = Depends(P)):
     return await api.request("GET", "/api/system")
 
 
+_SVC_CNT: dict = {}
+
+
+@app.get("/api/service-counts", dependencies=[Depends(guard)])
+async def service_counts(refresh: bool = False, api: RebeccaClient = Depends(P)):
+    """تعداد کاربران هر سرویس (ms / hamkari / ...) روی پنل انتخاب‌شده؛ ۶۰ ثانیه کش (شمارش همه‌ی کاربران چند درخواست دارد)."""
+    hit = _SVC_CNT.get(api.pid)
+    if hit and not refresh and time.time() - hit[0] < 60:
+        return hit[1]
+    svcs = await api.list_services(force=refresh)
+    users = await api.iter_users()
+    cnt: dict = {}
+    for u in users:
+        sid = u.get("service_id")
+        cnt[sid] = cnt.get(sid, 0) + 1
+    sc = C.load_config_ro().get("sales", {})
+    ham_ids = {int(x) for x in sc.get("hamkari_service_ids", []) if str(x).lstrip("-").isdigit()}
+    ham_names = [str(n).lower() for n in sc.get("hamkari_service_names", ["hamkari"]) if n]      # همان منطق sales._is_hamkari
+    out = []
+    for sv in svcs:
+        nm = sv["name"].strip().lower()
+        kind = "ham" if (sv["id"] in ham_ids or any(n in nm for n in ham_names)) else ("ms" if nm == "ms" else "other")
+        out.append({"id": sv["id"], "name": sv["name"], "kind": kind, "count": cnt.pop(sv["id"], 0)})
+    res = {"services": out, "none": cnt.pop(None, 0), "unknown": sum(cnt.values()), "total": len(users)}
+    _SVC_CNT[api.pid] = (time.time(), res)
+    return res
+
+
 @app.get("/api/report", dependencies=[Depends(guard)])
 async def report(day: str = "today", date_from: str = Query("", alias="from", max_length=10), date_to: str = Query("", alias="to", max_length=10)):
     if date_from and date_to:
@@ -470,6 +498,12 @@ async def report(day: str = "today", date_from: str = Query("", alias="from", ma
 @app.get("/api/report/summary", dependencies=[Depends(guard)])
 async def report_summary(kind: str = Query("today", pattern="^(today|yday|week|month|lmonth)$")):
     return await asyncio.to_thread(sales.summary, kind)
+
+
+@app.get("/api/report/series", dependencies=[Depends(guard)])
+async def report_series(days: int = Query(30, ge=2, le=90)):
+    """سری زمانی فروش روزانه (۲ تا ۹۰ روز) برای نمودار داشبورد."""
+    return await asyncio.to_thread(sales.daily_series, days)
 
 
 class OnePlanReq(BaseModel):
@@ -860,6 +894,7 @@ def _rep_templates(cfg: dict, rep: dict) -> dict:
 
 
 async def _notify_admins(cfg: dict, text: str):
+    C.notif_add(text, "web")
     if not (cfg["bot_token"] and cfg["admin_ids"]):
         return
     bot = _tg_bot(cfg["bot_token"])
@@ -3230,7 +3265,21 @@ def live():
     items = [{"id": o["id"], "kind": o.get("kind", ""), "status": o["status"], "amount": int(o.get("amount") or 0),
               "name": (custs.get(str(o.get("uid"))) or {}).get("name", "")} for o in s["orders"] if o["status"] in ("pending", "failed")]
     return {"topups": {"count": len(top), "items": top[-20:]},
-            "shop": {"pending": sum(1 for x in items if x["status"] == "pending"), "failed": sum(1 for x in items if x["status"] == "failed"), "items": items[-20:]}}
+            "shop": {"pending": sum(1 for x in items if x["status"] == "pending"), "failed": sum(1 for x in items if x["status"] == "failed"), "items": items[-20:]},
+            "notif": C.notif_stats()}
+
+
+@app.get("/api/notifications", dependencies=[Depends(guard)])
+def notifications(limit: int = Query(100, ge=1, le=500)):
+    """تاریخچه‌ی هشدارها برای مرکز اعلان‌ها (جدیدترین اول)."""
+    return {"items": C.notif_list(limit), "total": C.notif_stats()["count"]}
+
+
+@app.post("/api/notifications/clear", dependencies=[Depends(guard)])
+def notifications_clear():
+    C.notif_clear()
+    _aud("پاک کردن تاریخچه اعلان‌ها", "", "", "sys")
+    return {"ok": True}
 
 
 @app.get("/api/shop/summary", dependencies=[Depends(guard)])

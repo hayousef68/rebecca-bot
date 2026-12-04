@@ -2710,5 +2710,91 @@ def _cli(argv):
         print(f"{k}={v}")
 
 
+# ───────────────────────────── مرکز اعلان‌ها (تاریخچه‌ی هشدارهای پنل) ─────────────────────────────
+NOTIF_MAX = 500         # سقف اعلان‌های نگهداری‌شده؛ قدیمی‌ترها حذف می‌شوند
+_NOTIF_LOCK = threading.Lock()
+_NOTIF_CACHE: dict = {"sig": None, "data": []}
+
+
+def _notif_file() -> str:
+    return os.path.join(os.path.dirname(CONFIG_FILE) or ".", "notifications.json")
+
+
+def _notif_read() -> list[dict]:
+    path = _notif_file()
+    try:
+        st = os.stat(path)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return []
+    if _NOTIF_CACHE["sig"] == sig:
+        return _NOTIF_CACHE["data"]
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        data = [x for x in data if isinstance(x, dict) and "text" in x and "ts" in x] if isinstance(data, list) else []
+    except (OSError, ValueError):
+        data = []
+    _NOTIF_CACHE.update(sig=sig, data=data)
+    return data
+
+
+def _notif_write(items: list[dict]) -> None:
+    path = _notif_file()
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    _NOTIF_CACHE["sig"] = None
+
+
+def notif_level(text: str) -> str:
+    """سطح هشدار از ایموجی آغازین: bad=خطا/قطعی، warn=هشدار، ok=موفقیت/برقراری، info=سایر."""
+    t = str(text or "").lstrip()
+    if t.startswith(("🔴", "🚨", "❌")):
+        return "bad"
+    if t.startswith(("⚠️", "🟠", "⏰", "📉")):
+        return "warn"
+    if t.startswith(("🟢", "✅")):
+        return "ok"
+    return "info"
+
+
+def notif_add(text: str, source: str = "") -> None:
+    """ثبت هشدار در مرکز اعلان‌ها (مستقل از تلگرام؛ هیچ‌وقت خطا نمی‌دهد).
+    ربات و وب دو پروسه‌ی جدا هستند؛ os.replace اتمیک است پس فایل خراب نمی‌شود و در بدترین حالت
+    اگر دو پروسه دقیقاً هم‌زمان بنویسند یکی از دو اعلان ثبت نمی‌شود (نادر)."""
+    try:
+        plain = html.unescape(re.sub(r"<[^>]+>", "", str(text or ""))).strip()
+        if not plain:
+            return
+        now = time.time()
+        with _NOTIF_LOCK:
+            items = list(_notif_read())                  # کپی؛ تا اگر نوشتن روی دیسک خطا داد کش آلوده نشود
+            if items and items[-1].get("text") == plain[:1000] and now - float(items[-1].get("ts") or 0) < 60:
+                return                                   # هشدار تکراریِ کمتر از یک دقیقه ثبت نمی‌شود
+            items.append({"id": secrets.token_hex(6), "ts": now, "text": plain[:1000],
+                          "level": notif_level(plain), "src": str(source or "")[:20]})
+            _notif_write(items[-NOTIF_MAX:])
+    except Exception:  # noqa: BLE001
+        log.exception("notif_add")
+
+
+def notif_list(limit: int = 100) -> list[dict]:
+    """تاریخچه‌ی اعلان‌ها، جدیدترین اول."""
+    return list(reversed(_notif_read()))[:max(1, min(int(limit), NOTIF_MAX))]
+
+
+def notif_stats() -> dict:
+    items = _notif_read()
+    return {"count": len(items), "latest": float(items[-1]["ts"]) if items else 0}
+
+
+def notif_clear() -> None:
+    with _NOTIF_LOCK:
+        _notif_write([])
+
+
 if __name__ == "__main__":
     _cli(sys.argv[1:])

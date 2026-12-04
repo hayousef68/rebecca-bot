@@ -11,13 +11,19 @@
 <script>try{var t=localStorage.getItem("rb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
-  --bg: #090d16; --s0: #0d1320; --s1: #111827; --s2: #1e293b;
-  --line: #263349; --tx: #f1f5f9; --mu: #94a3b8; --fg: #fff;
-  --ac: #6366f1; --ac2: #22d3ee; --ac-ink: #ffffff;
-  --bad: #f43f5e; --ok: #10b981;
+  --bg: #0b0e14; --s0: #0f131c; --s1: #141a24; --s2: #1c2432;
+  --line: #263041; --tx: #e8edf6; --mu: #909db3; --fg: #fff;
+  --ac: #7aa2f7; --ac2: #7dcfff; --ac-ink: #0b0e14;
+  --bad: #fb7185; --ok: #34d399;
   --font: "Vazirmatn", "Vazir", "IRANSansX", "Segoe UI", Tahoma, system-ui, sans-serif;
   --fs-xs: 11.5px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 21px;
   font-family: var(--font);
+}
+html[data-theme=violet] {
+  --bg: #090d16; --s0: #0d1320; --s1: #111827; --s2: #1e293b;
+  --line: #263349; --tx: #f1f5f9; --mu: #94a3b8;
+  --ac: #6366f1; --ac2: #22d3ee; --ac-ink: #ffffff;
+  --bad: #f43f5e; --ok: #10b981;
 }
 html[data-theme=light] {
   --bg: #f1f5f9; --s0: #f8fafc; --s1: #ffffff; --s2: #e2e8f0;
@@ -28,6 +34,12 @@ html[data-theme=ocean] { --bg: #041016; --s0: #071720; --s1: #0b212d; --s2: #123
 html[data-theme=emerald] { --bg: #05110d; --s0: #081813; --s1: #0c221b; --s2: #13352a; --line: #1c4739; --ac: #10b981; --ac2: #84cc16; --ac-ink: #03150e; }
 html[data-theme=rose] { --bg: #13080e; --s0: #190b13; --s1: #22101b; --s2: #331829; --line: #472239; --ac: #f43f5e; --ac2: #a855f7; --ac-ink: #ffffff; }
 html[data-theme=sunset] { --bg: #110c06; --s0: #181109; --s1: #22180d; --s2: #332414; --line: #47321c; --ac: #f59e0b; --ac2: #ea580c; --ac-ink: #180f03; }
+/* تم پیش‌فرض «نیمه‌شب»: دکمه‌ی تک‌رنگ و درخشش ملایم‌تر (هماهنگ با وب‌پنل) */
+html:not([data-theme]) body { background-image: radial-gradient(ellipse 80% 45% at 50% -10%, color-mix(in srgb, var(--ac) 10%, transparent), transparent); }
+html:not([data-theme]) .btn { background: var(--ac); box-shadow: 0 5px 16px color-mix(in srgb, var(--ac) 22%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 
 button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; margin: 0; }
@@ -169,10 +181,10 @@ card.addEventListener('submit', async e => {
 </script>
 <select id="themesel" class="pill themesel" aria-label="قالب" style="position:fixed;top:12px;inset-inline-start:12px"></select>
 <script>
-(function(){var T=[["violet","🟣 بنفش"],["light","☀️ روشن"],["ocean","🌊 اقیانوس"],["emerald","🌿 زمرد"],["rose","🌸 رز"],["sunset","🟠 کهربایی"]];
-function apply(t){var r=document.documentElement;if(t==="violet")delete r.dataset.theme;else r.dataset.theme=t;
+(function(){var T=[["midnight","🌙 نیمه‌شب"],["violet","🟣 بنفش"],["light","☀️ روشن"],["ocean","🌊 اقیانوس"],["emerald","🌿 زمرد"],["rose","🌸 رز"],["sunset","🟠 کهربایی"]];
+function apply(t){var r=document.documentElement;if(t==="midnight")delete r.dataset.theme;else r.dataset.theme=t;
  var m=document.querySelector('meta[name=color-scheme]');if(m)m.content=t==="light"?"light":"dark"}
-var cur="violet";try{cur=localStorage.getItem("rb-theme")||"violet"}catch(e){}apply(cur);
+var cur="midnight";try{cur=localStorage.getItem("rb-theme")||"midnight"}catch(e){}apply(cur);
 var s=document.getElementById("themesel");if(!s)return;
 T.forEach(function(x){var o=document.createElement("option");o.value=x[0];o.textContent=x[1];if(x[0]===cur)o.selected=true;s.appendChild(o)});
 s.onchange=function(){apply(s.value);try{localStorage.setItem("rb-theme",s.value)}catch(e){}}})();

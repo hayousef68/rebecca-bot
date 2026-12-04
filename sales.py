@@ -21,7 +21,7 @@ try:
 except Exception:  # noqa: BLE001
     TEHRAN = timezone(timedelta(hours=3, minutes=30))
 
-from common import load_config, esc, config_backup_bytes, backup_summary, encrypt_backup
+from common import load_config, esc, config_backup_bytes, backup_summary, encrypt_backup, notif_add
 
 log = logging.getLogger("rebecca.sales")
 
@@ -1018,6 +1018,36 @@ def summary(kind: str = "today") -> dict:
             "returned_gb": None if d["returned_gb"] is None else int(round(d["returned_gb"])), "ham_gb": d["ham_gb"], "wallet_gb": d.get("wallet_gb", 0), "ignored": sum(cl["ignored"].values()), "extra": extra}
 
 
+def daily_series(days: int = 30) -> dict:
+    """سری زمانی فروش روزانه برای نمودار داشبورد (قدیمی‌ترین اول). همان منبع گزارش فروش؛
+    فروش‌های حذف‌شده حساب نمی‌شوند. اگر دیتابیس وصل نباشد، error در پاسخ برمی‌گردد (نمودار خالی می‌ماند)."""
+    days = max(2, min(int(days), 90))
+    today = tehran_day()
+    d1 = shift_day(today, -(days - 1))
+    try:
+        rows = fetch_events_range(d1, today, True)
+    except Exception as e:  # noqa: BLE001
+        log.warning("daily series: %s", e)
+        return {"from": d1, "to": today, "days": [], "error": str(e)}
+    by_day: dict[str, list] = {}
+    for r in rows:
+        ts = r.get("ts") or _ts_of(r, int(r.get("_off") or 0))
+        if not ts:
+            continue
+        d = datetime.fromtimestamp(ts, TEHRAN).strftime("%Y-%m-%d")
+        by_day.setdefault(d, []).append(r)
+    out = []
+    for i in range(days):
+        d = shift_day(d1, i)
+        w, n = wallet_income(d, d, d >= today)
+        res = compute_rows(by_day.get(d, []), w, n)
+        cl = res["cl"]
+        cnt = sum(cl["ham"].values()) + sum(cl["single"].values()) + sum(cl["extra"].values())
+        out.append({"day": d, "date": jdate(d, False), "income": int(round(res["income"])),
+                    "cost": int(round(res["cost"])), "count": cnt, "wallet": int(w)})
+    return {"from": d1, "to": today, "days": out}
+
+
 def set_plan(gb: int, months: int, price: int) -> None:
     """افزودن/ویرایش یک پلن در لیست قیمت تکی."""
     def mut(c):
@@ -1375,11 +1405,14 @@ async def backup_loop(bot):
 
     async def alert(text: str, cfg: dict) -> None:
         nonlocal last_alert
-        if not (cfg.get("smart_alerts", {}).get("backup_failed", True) and cfg.get("admin_ids")):
+        if not cfg.get("smart_alerts", {}).get("backup_failed", True):
             return
         if _time.time() - last_alert < BACKUP_ALERT_GAP:
             return
         last_alert = _time.time()
+        notif_add(text, "backup")
+        if not cfg.get("admin_ids"):
+            return
         for uid in cfg["admin_ids"]:
             try:
                 await bot.send_message(uid, text)

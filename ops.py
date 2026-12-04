@@ -21,6 +21,7 @@ log = logging.getLogger("rebecca.ops")
 
 
 async def notify(bot, text: str):
+    C.notif_add(text, "ops")
     for uid in C.load_config()["admin_ids"]:
         try:
             await bot.send_message(uid, text[:4000], parse_mode="HTML")
