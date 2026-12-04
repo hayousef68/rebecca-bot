@@ -1556,16 +1556,6 @@ header h1 #pgtitle small {
   .qacts { gap: 3px; margin-inline-start: 2px; }
   .qact { width: 28px; height: 28px; font-size: 12.5px; }
 }
-/* ───────── منوی کشویی «مدیریت» (تمپلت / فروشگاه) — فقط نمای موبایل ───────── */
-#navmenu{position:fixed;z-index:60;min-width:168px;background:color-mix(in srgb,var(--s1) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px;animation:nmin .14s ease-out}
-#navmenu button{position:relative;display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:var(--tx);font:inherit;font-size:var(--fs-sm);font-weight:600;padding:11px 14px;border-radius:13px;cursor:pointer;text-align:start}
-#navmenu button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#navmenu button:hover{background:var(--s2)}
-#navmenu button.on{color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,transparent)}
-#navmenu .nbadge{position:static;margin-inline-start:auto}
-@keyframes nmin{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#navmenu{animation:none}}
-
 /* ───────── لایه‌ی طراحی ربکا ۲ (روی تم‌های موجود سوار می‌شود؛ رنگ‌ها از همان متغیرهاست) ───────── */
 :root{--r:14px;--shadow-sm:0 1px 2px rgb(0 0 0/.12),0 4px 14px -6px rgb(0 0 0/.28)}
 html[data-theme=light]{--shadow-sm:0 1px 2px rgb(15 23 42/.05),0 4px 14px -8px rgb(15 23 42/.12)}
@@ -1573,6 +1563,8 @@ body{font-variant-numeric:tabular-nums}
 header{background:color-mix(in srgb,var(--s1) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid var(--line)}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm);transition:border-color .15s,box-shadow .15s}
 .card h2{font-weight:700;letter-spacing:-.1px}
+.card h2::before,.sec h2::before{display:none!important}
+:root{--r:18px}
 .btn{border-radius:11px;font-weight:600;transition:background .15s,border-color .15s,transform .08s,filter .15s}
 .btn.pri{box-shadow:0 6px 16px -8px color-mix(in srgb,var(--ac) 80%,transparent)}
 input,select,textarea{border-radius:11px}
@@ -1604,7 +1596,6 @@ html.desk #sbbrand .logo{background:linear-gradient(135deg,var(--ac),var(--ac2))
   function apply() {
     var m = saved() || auto();
     root.classList.toggle('desk', m === 'desk');
-    if (typeof renderNav === 'function' && document.getElementById('nav')) renderNav();
     var b = document.getElementById('deskbtn');
     if (b) b.textContent = m === 'desk' ? '📱 موبایل' : '🖥 دسکتاپ';
   }
@@ -2023,7 +2014,6 @@ function empty(kind, title, hint) {
 
 const S = { st: null, panel: null, tab: 'create', users: { q: '', status: '', scope: 'panel', off: 0 }, last: null };
 const ICONS = {
-  more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',   // آیکون‌های خطی (ثابت و داخلی)
   wallet: '<rect x="3" y="6" width="18" height="13.5" rx="3.5" fill="currentColor" fill-opacity=".16"/><path d="M3 10.2h18M16 14.8h2.2"/><path d="M6.5 6 15 3.6"/>',
   create: '<rect x="3.5" y="3.5" width="17" height="17" rx="5.5" fill="currentColor" fill-opacity=".16"/><path d="M12 8v8M8 12h8"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.4 3 5.2"/>',
@@ -2078,49 +2068,17 @@ const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربرا
 
 const NAV_SEC = { create: 'عملیات', tpl: 'مدیریت', set: 'سیستم' };                         // عنوان بخش‌ها (فقط در سایدبار دسکتاپ دیده می‌شود)
 const NAV_ORD = { home: 1, create: 2, users: 3, tpl: 5, shop: 6, set: 8 };                    // ترتیب سایدبار: داشبورد اول
-const MORE = [['tpl', 'tpl', 'تمپلت'], ['shop', 'shop', 'فروشگاه']];       // زیرمنوی «مدیریت» (فقط موبایل؛ در سایدبار دسکتاپ جدا نمایش داده می‌شوند)
-const isDesk = () => document.documentElement.classList.contains('desk');
-let _menuBtn = null;
-function closeMenu() {
-  const m = $('#navmenu'); if (m) m.remove();
-  if (_menuBtn) _menuBtn.setAttribute('aria-expanded', 'false');
-  document.removeEventListener('pointerdown', _menuOut, true); document.removeEventListener('keydown', _menuKey, true);
-}
-const _menuOut = e => { if (!e.target.closest('#navmenu') && !e.target.closest('#nav button[data-grp]')) closeMenu(); };
-const _menuKey = e => { if (e.key === 'Escape') { closeMenu(); if (_menuBtn) _menuBtn.focus(); } };
-function openMenu(btn) {
-  closeMenu(); _menuBtn = btn; btn.setAttribute('aria-expanded', 'true');
-  const bd = n => h('i', { class: 'nbadge' }, n > 99 ? '99+' : String(n));
-  const m = h('div', { id: 'navmenu', role: 'menu' }, MORE.map(([k, ic, t]) =>
-    h('button', { class: S.tab === k ? 'on' : '', role: 'menuitem', type: 'button', onclick: () => { closeMenu(); go(k); } }, svgIcon(ic), t,
-      k === 'shop' && S.shopPend ? bd(S.shopPend) : null)));
-  document.body.appendChild(m);
-  const r = btn.getBoundingClientRect(), mw = m.offsetWidth, W = innerWidth, H = innerHeight;
-  m.style.bottom = (H - r.top + 8) + 'px';
-  m.style.left = Math.max(8, Math.min(r.left + r.width / 2 - mw / 2, W - mw - 8)) + 'px';
-  document.addEventListener('pointerdown', _menuOut, true); document.addEventListener('keydown', _menuKey, true);
-  const first = m.querySelector('button.on') || m.querySelector('button'); if (first) first.focus();
-}
 function renderNav() {
-  const grouped = !isDesk(), wasOpen = !!$('#navmenu'); if (wasOpen) closeMenu();
-  const nav = $('#nav'); nav.style.setProperty('--n', grouped ? TABS.length - MORE.length + 1 : TABS.length);
+  const nav = $('#nav'); nav.style.setProperty('--n', TABS.length);
   const bd = n => h('i', { class: 'nbadge' }, n > 99 ? '99+' : String(n));
-  const items = TABS.filter(x => !(grouped && MORE.some(m => m[0] === x[0]))).map(([k, ic, t]) => {
+  const items = TABS.map(([k, ic, t]) => {
     const b = h('button', { class: S.tab === k ? 'on' : '', type: 'button', 'data-k': k, onclick: () => go(k), 'aria-current': S.tab === k ? 'page' : null,
       'aria-label': t + (k === 'set' && S.pend ? ` (${S.pend} درخواست)` : '') + (k === 'shop' && S.shopPend ? ` (${S.shopPend} مورد)` : '') },
       svgIcon(ic), t, k === 'set' && S.pend ? bd(S.pend) : null, k === 'shop' && S.shopPend ? bd(S.shopPend) : null);
     b.style.order = NAV_ORD[k] || 9; return b;
   });
-  if (grouped) {
-    const sub = MORE.find(x => x[0] === S.tab), badge = S.shopPend;
-    const g = h('button', { class: sub ? 'on' : '', type: 'button', 'data-grp': 'grp', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
-      'aria-label': 'مدیریت' + (badge ? ` (${badge} مورد)` : ''), onclick: () => { if ($('#navmenu')) closeMenu(); else openMenu(g); } },
-      svgIcon('more'), sub ? sub[2] : 'مدیریت', badge ? bd(badge) : null);
-    g.style.order = 5; items.push(g);
-  }
   const secs = [['create', 0], ['tpl', 4], ['set', 7]].map(([k, o]) => { const d = h('div', { class: 'nv-sec' }, NAV_SEC[k]); d.style.order = o; return d; });
-  nav.replaceChildren(...(grouped ? [] : secs), ...items);
-  if (wasOpen && grouped) { const gb = nav.querySelector('button[data-grp]'); if (gb) openMenu(gb); }
+  nav.replaceChildren(...secs, ...items);
   const cur = TABS.find(x => x[0] === S.tab), pt = $('#pgtitle');
   if (pt && cur) { const s = pt.querySelector('span'); if (s) s.textContent = cur[2] === 'خانه' ? 'داشبورد' : cur[2]; }
 }
@@ -3418,18 +3376,25 @@ async function vHome() {
   const chartBox = h('div', { class: 'card' }, h('h2', {}, '📊 توزیع وضعیت کاربران'), h('p', { class: 'hint' }, 'در حال بارگذاری…'));
   const sysBox = h('div', { class: 'card' }, h('h2', {}, '🖥 منابع و ترافیک سرور'), h('p', { class: 'hint' }, 'در حال بارگذاری…'));
   const saleBox = h('div'), extraBox = h('div');
-  const svcBox = h('div', { class: 'card' }, h('h2', {}, '👥 کاربران هر سرویس'), h('p', { class: 'hint' }, 'در حال شمارش…'));
+  const svcBox = h('div', { class: 'card' }, h('h2', {}, '👥 کاربران فعال هر سرویس'), h('p', { class: 'hint' }, 'در حال شمارش…'));
   const loadSvc = async (force) => {
     try {
       const r = await api('/service-counts' + (force ? '?refresh=true' : ''));
-      const big = (k, ttl, clr) => { const v = r.services.filter(x => x.kind === k); return v.length ? h('div', { style: `flex:1;min-width:130px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--s0);text-align:center` },
-        h('small', { style: 'color:var(--mu);display:block' }, ttl + (v.length > 1 ? ` (${v.map(x => x.name).join('، ')})` : ` — ${v[0].name}`)),
-        h('b', { style: `font-size:var(--fs-2xl);color:${clr}` }, fa(v.reduce((a, x) => a + x.count, 0)))) : null; };
+      const big = (k, clr) => { const v = r.services.filter(x => x.kind === k); if (!v.length) return null;
+        const act = v.reduce((a, x) => a + x.count, 0), all = v.reduce((a, x) => a + x.all, 0);
+        return h('div', { style: 'flex:1;min-width:130px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--s0);text-align:center' },
+          h('small', { style: 'color:var(--mu);display:block' }, h('bdi', {}, v.map(x => x.name).join('، '))),
+          h('b', { style: `font-size:var(--fs-3xl);line-height:1.4;color:${clr};display:block` }, fa(act)),
+          h('small', { style: 'color:var(--mu);display:block' }, 'کاربر فعال'),
+          h('small', { style: 'color:var(--mu);display:block;opacity:.8' }, `از ${fa(all)} کاربر کل`)); };
       const oth = r.services.filter(x => x.kind === 'other' && x.count);
-      svcBox.replaceChildren(h('h2', {}, '👥 کاربران هر سرویس'),
-        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, big('ms', 'ms', 'var(--ac)'), big('ham', 'hamkari', 'var(--ok)')),
-        h('p', { class: 'hint', style: 'margin-top:8px' }, `کل کاربران پنل: ${fa(r.total)}` + (oth.length ? ' · ' + oth.map(x => `${x.name}: ${fa(x.count)}`).join(' · ') : '') + (r.none ? ` · بدون سرویس: ${fa(r.none)}` : '')));
-    } catch (e) { svcBox.replaceChildren(h('h2', {}, '👥 کاربران هر سرویس'), h('p', { class: 'err' }, e.message)); }
+      const foot = [h('span', {}, `فعال در کل پنل: ${fa(r.active)} از ${fa(r.total)}`),
+        ...oth.map(x => h('span', {}, h('bdi', {}, x.name), `: ${fa(x.count)} فعال`)),
+        r.none ? h('span', {}, `بدون سرویس: ${fa(r.none)}`) : null].filter(Boolean);
+      svcBox.replaceChildren(h('h2', {}, '👥 کاربران فعال هر سرویس'),
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, big('ms', 'var(--ac)'), big('ham', 'var(--ok)')),
+        h('p', { class: 'hint', style: 'margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px' }, ...foot));
+    } catch (e) { svcBox.replaceChildren(h('h2', {}, '👥 کاربران فعال هر سرویس'), h('p', { class: 'err' }, e.message)); }
   };
 
   /* ─── نمودار روند فروش روزانه (۷/۳۰/۹۰ روز) — داده از /api/report/series ─── */

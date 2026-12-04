@@ -453,16 +453,19 @@ _SVC_CNT: dict = {}
 
 @app.get("/api/service-counts", dependencies=[Depends(guard)])
 async def service_counts(refresh: bool = False, api: RebeccaClient = Depends(P)):
-    """تعداد کاربران هر سرویس (ms / hamkari / ...) روی پنل انتخاب‌شده؛ ۶۰ ثانیه کش (شمارش همه‌ی کاربران چند درخواست دارد)."""
+    """تعداد کاربران «فعال» هر سرویس (ms / hamkari / ...) روی پنل انتخاب‌شده؛ ۶۰ ثانیه کش (شمارش همه‌ی کاربران چند درخواست دارد)."""
     hit = _SVC_CNT.get(api.pid)
     if hit and not refresh and time.time() - hit[0] < 60:
         return hit[1]
     svcs = await api.list_services(force=refresh)
     users = await api.iter_users()
-    cnt: dict = {}
+    cnt: dict = {}          # فقط کاربران فعال (status=active)
+    allc: dict = {}         # همه‌ی کاربران (برای نمایش «از کل»)
     for u in users:
         sid = u.get("service_id")
-        cnt[sid] = cnt.get(sid, 0) + 1
+        allc[sid] = allc.get(sid, 0) + 1
+        if u.get("status") == "active":
+            cnt[sid] = cnt.get(sid, 0) + 1
     sc = C.load_config_ro().get("sales", {})
     ham_ids = {int(x) for x in sc.get("hamkari_service_ids", []) if str(x).lstrip("-").isdigit()}
     ham_names = [str(n).lower() for n in sc.get("hamkari_service_names", ["hamkari"]) if n]      # همان منطق sales._is_hamkari
@@ -470,8 +473,8 @@ async def service_counts(refresh: bool = False, api: RebeccaClient = Depends(P))
     for sv in svcs:
         nm = sv["name"].strip().lower()
         kind = "ham" if (sv["id"] in ham_ids or any(n in nm for n in ham_names)) else ("ms" if nm == "ms" else "other")
-        out.append({"id": sv["id"], "name": sv["name"], "kind": kind, "count": cnt.pop(sv["id"], 0)})
-    res = {"services": out, "none": cnt.pop(None, 0), "unknown": sum(cnt.values()), "total": len(users)}
+        out.append({"id": sv["id"], "name": sv["name"], "kind": kind, "count": cnt.pop(sv["id"], 0), "all": allc.pop(sv["id"], 0)})
+    res = {"services": out, "none": cnt.pop(None, 0), "total": len(users), "active": sum(x["count"] for x in out) + sum(cnt.values())}
     _SVC_CNT[api.pid] = (time.time(), res)
     return res
 
