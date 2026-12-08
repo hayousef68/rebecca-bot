@@ -94,7 +94,7 @@ DEFAULT_CFG = {
     # پیش‌فرضِ تیک‌های فرم‌های وب‌پنل (قابل تغییر از تنظیمات ← پیش‌فرض‌ها)
     "defaults": {"create_send_link_single": False, "create_send_qr_single": False, "create_send_link_group": False, "create_send_qr_group": False, "create_unpaid": False,
                  "renew_reset_usage": True, "renew_unpaid": False, "next_add_remaining": False,
-                 "activate_unpaid": False, "rep_buy_paid": False},
+                 "activate_unpaid": False, "rep_buy_paid": False, "top_alerts": True},
     "reminders": {"enabled": True, "hour": 10, "days": 3, "low_pct": 10},
     "unpaid": {"hours": 24, "pending": {}},   # تمدیدهای «واریز نشده»: pending = {panel_id: {username: {"due": ts, "set": ts}}}
     "web": {"user": "admin", "salt": "", "hash": "", "secret": "", "totp": "", "totp_pending": "", "totp_last": 0, "recovery": [], "known_ips": []},

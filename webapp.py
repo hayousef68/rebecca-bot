@@ -422,6 +422,7 @@ class DefaultsReq(BaseModel):
     next_add_remaining: bool | None = None
     activate_unpaid: bool | None = None
     rep_buy_paid: bool | None = None
+    top_alerts: bool | None = None
 
 
 @app.get("/api/defaults", dependencies=[Depends(guard)])

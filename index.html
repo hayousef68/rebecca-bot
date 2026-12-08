@@ -2146,29 +2146,6 @@ function openCmdPalette() {
     { ic: '🔒', title: 'تنظیمات ← SSL و پورت وب‌پنل', sub: 'تنظیمات', run: () => { S.setOpen = 'ssl'; go('set'); } },
     { ic: '🙈', title: 'تغییر حالت حریم خصوصی (تار کردن مبالغ)', sub: 'میانبر', run: () => { const pb = $('#privbtn'); if (pb) pb.click(); } },
     { ic: '⬇️', title: 'خروجی CSV کاربران', sub: 'کاربران · میان‌بر Ctrl+E', run: () => { if (window.RB_EXPORT_USERS) window.RB_EXPORT_USERS(); else toast('ابتدا به تب کاربران بروید.', true); } },
-    { ic: '🏷', title: 'کاربران یک برچسب', sub: 'فیلتر برچسب', run: async () => {
-        let ls = [];
-        try { ls = (await api('/labels')).labels || []; } catch (e) { return toast(e.message, true); }
-        if (!ls.length) return toast('هنوز برچسبی ثبت نشده است.', true);
-        const inp = h('input', { class: 'cmd-in', type: 'search', placeholder: 'جستجوی برچسب…', autocomplete: 'off' });
-        const list = h('div', { class: 'cmd-list' });
-        const close = () => { document.removeEventListener('keydown', onK, true); back.remove(); };
-        const onK = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-        const paint = () => {
-          const q = inp.value.trim().toLowerCase();
-          const items = ls.filter(x => !q || x.label.toLowerCase().includes(q));
-          list.replaceChildren(...(items.length
-            ? items.map(x => h('button', { type: 'button', class: 'cmd-it', onclick: () => { close(); S.users.label = x.label; S.users.q = ''; S.users.status = ''; S.users.off = 0; go('users'); } },
-                h('span', {}, '🏷'), h('span', {}, x.label), h('small', {}, x.count + ' کاربر')))
-            : [h('p', { class: 'hint', style: 'text-align:center;padding:12px 0' }, 'برچسبی پیدا نشد.')]));
-        };
-        inp.oninput = paint;
-        const box = h('div', { class: 'm-box cmd-box', role: 'dialog', 'aria-modal': 'true', onclick: e => e.stopPropagation() }, h('h3', {}, '🏷 کاربران یک برچسب'), inp, list);
-        const back = h('div', { id: 'cmdpal', class: 'm-back', onclick: close }, box);
-        document.body.append(back);
-        document.addEventListener('keydown', onK, true);
-        paint(); setTimeout(() => inp.focus(), 20);
-      } },
     { ic: '🎯', title: 'تعیین هدف فروش ماه', sub: 'داشبورد', run: async () => {
         const t = await api('/sales/target');
         const v = await uiPrompt('هدف فروش این ماه (تومان):', { title: '🎯 هدف فروش ماه', value: t.target || '', dir: 'ltr', inputmode: 'numeric', okText: 'ذخیره' });
@@ -2605,7 +2582,15 @@ function renderNav() {
 }
 /* درخواست‌های افزایش موجودی نماینده: اعلان بالای صفحه + عدد روی «تنظیمات» (هر ۳۰ ثانیه و بعد از هر تأیید/رد) */
 S.pend = 0; S.pendItems = []; S.pendHide = '';
+/* زنگ 🔔 مرکز اعلان‌ها بالای صفحه: از تنظیمات ← پیش‌فرض‌ها قابل خاموش شدن است */
+function applyBell() {
+  const nb = $('#notifbtn'); if (!nb || window.RB_REP) return;
+  const off = !!(S.st && S.st.defaults && S.st.defaults.top_alerts === false);
+  nb.hidden = off;
+  if (off && typeof closeNotif === 'function') closeNotif();
+}
 function renderAlert() {
+  applyBell();
   const bar = $('#alertbar'); if (!bar) return;
   const key = S.pendItems.map(x => x.id).join(',');
   if (!S.pend || S.pendHide === key) return bar.replaceChildren();
@@ -2995,9 +2980,6 @@ async function vUsers() {
       mkB('🔄 ریست', 'bad', () => execBulk('reset')),
       mkB('✅ فعال', 'ok', () => execBulk('enable')),
       mkB('⛔ غیرفعال', 'bad', () => execBulk('disable')),
-      mkB('🏷 برچسب', '', () => openLabelEditor(
-        pageUsers.filter(u => selected.has(u.username)).map(u => ({ username: u.username, pid: u.pid, labels: u.labels })),
-        () => { selected.clear(); bulkOn = false; bulkBtn.classList.remove('on'); updateBulkBar(); load(false); })),
       h('button', { type: 'button', class: 'btn sm', onclick: () => { bulkOn = false; selected.clear(); bulkBtn.classList.remove('on'); updateBulkBar(); renderList(); } }, '✕'));
   };
 
@@ -3028,14 +3010,6 @@ async function vUsers() {
     window.open('/api/users/export.csv?' + p.toString(), '_blank');
   } }, '⬇️ خروجی CSV');
   window.RB_EXPORT_USERS = () => exportBtn.click();
-  const labelChips = h('div', { class: 'chips' });
-  const loadLabels = async () => {
-    let ls = [];
-    try { ls = (await api('/labels')).labels || []; } catch (e) { }
-    labelChips.replaceChildren(...(ls.length
-      ? ls.map(k => h('button', { class: 'chip' + (U.label === k.label ? ' on' : ''), type: 'button', title: 'فیلتر بر اساس این برچسب', onclick: () => { U.label = U.label === k.label ? '' : k.label; U.off = 0; loadLabels(); load(true); } }, `🏷 ${k.label} (${k.count})`))
-      : [h('span', { class: 'hint', style: 'font-size:var(--fs-xs)' }, '🏷 هنوز برچسبی ثبت نشده — از دکمه‌ی 🏷 در کارت هر کاربر برچسب بزنید.')]));
-  };
   const chips = h('div', { class: 'chips' },
     bulkBtn, viewBtn, scopeBtn, exportBtn,
     [['', 'همه'], ['active', 'فعال شده'], ['on_hold', 'خام'], ['expired', 'منقضی'], ['limited', 'محدود'], ['disabled', 'غیرفعال'], ['unlimited', '♾ حجم/زمان نامحدود']].map(([k, t]) =>
@@ -3062,7 +3036,6 @@ async function vUsers() {
             h('button', { type: 'button', class: 'qact rn', title: 'تمدید سریع', onclick: () => quickRenewUser(u, () => load(false)) }, '⚡'),
             u.sub ? h('button', { type: 'button', class: 'qact', title: 'کپی لینک', onclick: () => copy(u.sub) }, '📋') : null,
             u.sub ? h('button', { type: 'button', class: 'qact', title: 'نمایش QR', onclick: () => openQrModal(u.username, u.sub) }, '🖼') : null,
-            h('button', { type: 'button', class: 'qact', title: 'برچسب‌ها', onclick: () => openLabelEditor([{ username: u.username, pid: u.pid, labels: u.labels }], () => load(false)) }, '🏷'),
             h('button', { type: 'button', class: 'qact', title: 'مدیریت کامل', onclick: () => openUserModal(u, () => load(false)) }, '⚙️'))));
       })));
     list.replaceChildren(h('div', { class: 'utbl-wrap' }, tbl));
@@ -3108,7 +3081,7 @@ async function vUsers() {
         info.textContent = `🔗 ${r.match_reason}`;
       } else if (r.total) {
         const extra = r.auto_global ? ' (یافت‌شده در سایر پنل‌ها 🌐)' : (r.global ? ' (در همه پنل‌ها 🌐)' : '');
-        const lblTxt = U.label ? ` با برچسب «${U.label}»` : '';
+        const lblTxt = '';
         info.textContent = (U.q ? `${r.total} نتیجه برای «${U.q}»${extra}${lblTxt}` : `${r.total} کاربر${lblTxt}`) + (pages > 1 ? ` · صفحه ${cur} از ${pages}` : '');
       } else {
         info.textContent = U.q ? `برای «${U.q}» کاربری پیدا نشد.` : 'کاربری پیدا نشد.';
@@ -3121,7 +3094,7 @@ async function vUsers() {
   search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); search.blur(); } });
   clear.onclick = () => { search.value = ''; U.q = ''; clear.hidden = true; load(true); search.focus(); };
   try { S.svcs = (await api('/services')).services; } catch { S.svcs = []; }
-  mount(h('div', { class: 'sbox' }, search, clear), chips, labelChips, info, list, pg, bulkBar); load(true); loadLabels();
+  mount(h('div', { class: 'sbox' }, search, clear), chips, info, list, pg, bulkBar); load(true);
 }
 
 /* ───────── تاریخچه‌ی کاربر (ساخت / تمدید، تاریخ شمسی) — با باز شدن بارگذاری می‌شود ───────── */
@@ -3152,8 +3125,7 @@ function userItem(u, parent, tab) {
   const qActs = h('span', { class: 'qacts', onclick: e => { e.preventDefault(); e.stopPropagation(); } },
     rnB,
     u.sub ? h('button', { type: 'button', class: 'qact', title: 'کپی لینک سریع', onclick: e => { e.preventDefault(); e.stopPropagation(); copy(u.sub); } }, '📋') : null,
-    u.sub ? h('button', { type: 'button', class: 'qact', title: 'نمایش QR', onclick: e => { e.preventDefault(); e.stopPropagation(); openQrModal(u.username, u.sub); } }, '🖼') : null,
-    h('button', { type: 'button', class: 'qact', title: 'برچسب‌های کاربر', onclick: e => { e.preventDefault(); e.stopPropagation(); openLabelEditor([{ username: u.username, pid: u.pid, labels: u.labels }], ls => { u.labels = ls; const n = userItem(u, parent); d.replaceWith(n); n.open = true; }); } }, '🏷'));
+    u.sub ? h('button', { type: 'button', class: 'qact', title: 'نمایش QR', onclick: e => { e.preventDefault(); e.stopPropagation(); openQrModal(u.username, u.sub); } }, '🖼') : null);
   const uMain = h('span', { class: 'u-main' },
     h('span', { class: 'u-top' },
       h('i', { class: 'dot' }),
@@ -3162,7 +3134,6 @@ function userItem(u, parent, tab) {
       u.unpaid_due ? h('em', { class: 'tag unp' }, '💸') : null,
       u.match_via ? h('em', { class: 'tag', style: 'color:var(--ac)' }, u.match_via) : null),
     h('span', { class: 'u-meta' }, extraSub),
-    labelBadges(u.labels),
     u.rep_note ? h('span', { class: 'rnote' }, '📝 ' + u.rep_note) : null);
   d.append(h('summary', {}, uMain, qActs));
   let built = false;
@@ -3395,9 +3366,6 @@ function _userItemFull(u, parent, tab, d) {
       (S.st && S.st.multi_panel && u.panel_name) ? h('span', { class: 'badge', style: 'font-size:var(--fs-xs);padding:2px 7px' }, `🖥 ${u.panel_name}`) : null,
       h('span', { class: 'sub' }, `سرویس: ${svcName}`),
       u.created_by_rep ? h('span', { class: 'badge', title: 'نماینده‌ای که این کاربر را ساخته', style: 'font-size:var(--fs-xs);padding:2px 6px;opacity:.9' }, `نماینده: ${u.created_by_rep}`) : null),
-    h('div', { class: 'ulbl-row', style: 'margin-top:8px;align-items:center' },
-      labelBadges(u.labels),
-      h('button', { type: 'button', class: 'ulbl-pick', onclick: () => openLabelEditor([{ username: u.username, pid: u.pid, labels: u.labels }], ls => { u.labels = ls; swap(u, curTab); }) }, '✏️ ویرایش برچسب‌ها')),
     u.rep_note ? h('div', { class: 'rnote', style: 'margin-top:6px' }, `📝 یادداشت نماینده: ${u.rep_note}`) : null,
     u.undo ? undoBox() : null,
     u.unpaid_due ? (() => { const b = h('button', { class: 'btn sm pri', type: 'button' }, '✅ واریز شد');
@@ -4882,7 +4850,8 @@ async function vSet() {
     ['⚡ تمدید', [['renew_reset_usage', '🔄 صفر کردن مصرف موقع تمدید'], ['renew_unpaid', '💸 «واریز نشده» هنگام تمدید']]],
     ['🔁 پلن بعدی', [['next_add_remaining', 'منتقل شدن حجم باقی‌مانده فعلی']]],
     ['✅ فعال‌سازی کاربر', [['activate_unpaid', '💸 «واریز نشده» هنگام فعال‌سازی']]],
-    ['👤 پنل نماینده', [['rep_buy_paid', '✔️ «پرداخت شد» هنگام ساخت اکانت']]]];
+    ['👤 پنل نماینده', [['rep_buy_paid', '✔️ «پرداخت شد» هنگام ساخت اکانت']]],
+    ['🔔 اعلان‌ها', [['top_alerts', '🔔 نمایش زنگ اعلان‌ها (مرکز اعلان‌ها) بالای صفحه']]]];
   const dfd = (S.st && S.st.defaults) || {};
   const dfBoxes = {};
   const dfCard = h('div', { class: 'card' }, h('h2', {}, '⚙️ پیش‌فرض‌ها'),
@@ -4892,7 +4861,7 @@ async function vSet() {
       return alLabel(dfBoxes[k], label); })]),
     h('div', { class: 'btns' }, (() => { const b = h('button', { class: 'btn pri' }, 'ذخیره پیش‌فرض‌ها');
       b.onclick = () => run(b, async () => { const body = {}; for (const k in dfBoxes) body[k] = dfBoxes[k].checked;
-        await api('/defaults', 'POST', body); toast('✅ پیش‌فرض‌ها ذخیره شد'); S.setOpen = 'defaults'; await refreshState(); await vSet(); }); return b; })()));
+        await api('/defaults', 'POST', body); toast('✅ پیش‌فرض‌ها ذخیره شد'); S.setOpen = 'defaults'; await refreshState(); renderAlert(); await vSet(); }); return b; })()));
   const AU = { cat: 'all', q: '', off: 0, total: 0, day: '' };
   const AU_CATS = [['all', 'همه'], ['wallet', '💰 کیف پول'], ['rep', '🤝 نماینده‌ها'], ['user', '👥 کاربران'], ['del', '🗑 حذف‌ها'], ['sys', '⚙️ تنظیمات']];
   const AU_ICON = { wallet: '💰', rep: '🤝', user: '👥', del: '🗑', sys: '⚙️' };
