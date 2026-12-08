@@ -633,6 +633,13 @@ input[type=checkbox], input[type=radio] {
 .item > summary::-webkit-details-marker { display: none; }
 .item > summary .nm { flex: 1; min-width: 0; }
 .item > summary .sub { flex: none; }
+.rep-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.rep-sum .nm { display: flex; align-items: center; gap: 7px; }
+.rep-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rep-meta .brk { flex-basis: 100%; height: 0; }
+.rep-meta .pl { font-size: var(--fs-xs); font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--s0); border: 1px solid var(--line); color: var(--mu); white-space: nowrap; }
+.rep-meta .pl.debt { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.rep-meta .pl.bad { color: var(--bad, #ef4444); border-color: color-mix(in srgb, var(--bad, #ef4444) 45%, transparent); }
 .item > summary::after {
   content: "";
   flex: none;
@@ -3562,6 +3569,7 @@ async function repApp(me) {
 
   /* ───── منوی کشویی نماینده + کیف پول ───── */
   const wallet = { balance: null, today: null, sales: [] };
+  const balB = h('b', {}, '…');
   /* 💳 بدهی (فقط وقتی ادمین قابلیت را روشن کرده): مبلغ بدهی + درخواست دستی فعال‌سازی */
   const debtCard = d => {
     if (!d || !d.feature) return null;
@@ -5299,13 +5307,23 @@ async function vSet() {
     const spec = () => am === 'range' ? { prefix: pre.value.trim(), start: fr.value === '' ? null : +fr.value, end: to.value === '' ? null : +to.value } : { names: lst.value };
     const done = async (m) => { S.setOpen = 'reps'; toast(m); await vSet(); };
     const dAmt = moneyIn(r.debt || 0, 'مبلغ بدهی (تومان)'), pyAmt = moneyIn((r.debt_pay && r.debt_pay.amount) || 0, 'مبلغ واریزشده');
+    const asDebtChk = h('input', { type: 'checkbox' });
     const wAmt = moneyIn(0, 'مبلغ (تومان)'), wNote = h('input', { placeholder: 'توضیح (اختیاری)', maxlength: 120 }), logBox = h('div', { hidden: true });
     const tplBox = h('div', {}, monthRows(tplEntries(S.st || {}), ([n, t]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' },
       h('input', { type: 'checkbox', value: n, checked: (r.tpls || []).includes(n) }), h('span', {}, `${n} · ${t.gb ? t.gb + 'GB' : '∞'} · ${t.days ? t.days + 'روز' : '∞'} · ${t.kind === 'group' ? 'همکاری' : 'تکی'} — `, h('b', { style: t.price ? 'color:var(--ac)' : 'color:var(--warn)' }, t.price ? toman(t.price) : '⚠️ بدون قیمت (قابل خرید نیست)')))));
     const panSel = h('select', {}, h('option', { value: '' }, '— پنل فعال —'), ((S.st && S.st.panels) || []).map(pn => h('option', { value: pn.id, selected: pn.id === r.panel }, pn.name)));
     const pwI = h('input', { placeholder: 'رمز جدید دستی (حداقل ۶ کاراکتر)', dir: 'ltr', maxlength: 64, autocomplete: 'off', autocapitalize: 'off' });
     return h('details', { class: 'item' + (r.blocked || r.locked ? ' s-disabled' : '') },
-      h('summary', {}, h('span', { class: 'nm' }, h('i', { class: 'dot' }), r.label ? `${r.label} · ${r.name}` : r.name), h('span', { class: 'sub' }, `${r.count} کاربر · ${toman(r.balance)}${r.debt ? ' · 💳 بدهی ' + toman(r.debt) : ''}${r.debt_req ? ' · ⏳ درخواست بدهی' : ''}${r.debt_pay ? ' · 💸 واریز بدهی' : ''}${r.blocked ? ' · ⛔ مسدود' : ''}${r.locked ? ' · 🔒 قفل' : ''}`)),
+      h('summary', {}, h('div', { class: 'rep-sum' },
+        h('span', { class: 'nm' }, h('i', { class: 'dot' }), r.label ? `${r.label} · ${r.name}` : r.name),
+        h('div', { class: 'rep-meta' },
+          h('span', { class: 'pl' }, `👥 ${(+r.count || 0).toLocaleString('en-US')} کاربر`),
+          h('span', { class: 'pl' }, `💰 ${toman(r.balance)}`),
+          r.blocked ? h('span', { class: 'pl bad' }, '⛔ مسدود') : null, r.locked ? h('span', { class: 'pl bad' }, '🔒 قفل') : null,
+          (r.debt || r.debt_on || r.debt_req || r.debt_pay) ? h('span', { class: 'brk' }) : null,
+          (r.debt || r.debt_on) ? h('span', { class: 'pl debt' }, `💳 بدهی ${toman(r.debt || 0)}`) : null,
+          r.debt_req ? h('span', { class: 'pl debt' }, '⏳ درخواست بدهی') : null,
+          r.debt_pay ? h('span', { class: 'pl debt' }, '💸 واریز بدهی') : null))),
       h('div', { class: 'body' },
         h('div', { class: 'psec' }, h('b', {}, 'افزودن کاربر به لیست این نماینده'), h('span', {}, 'روی پنل انتخاب‌شده')),
         seg, rangeBox, listBox,
@@ -5314,8 +5332,9 @@ async function vSet() {
           act('➖ حذف از لیست', '', async () => { const x = await api(`/reps/${r.id}/unassign`, 'POST', spec()); await done(`${x.removed} کاربر از لیست حذف شد`); })),
         h('div', { class: 'psec' }, h('b', {}, '💰 کیف پول'), h('span', {}, 'موجودی: ' + toman(r.balance))),
         h('div', { class: 'attach', style: 'grid-template-columns:1fr 1.4fr' }, wAmt, wNote),
+        h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:2px 0 6px' }, asDebtChk, h('span', {}, '💳 این شارژ به‌صورت بدهی ثبت شود (تسویه بعداً؛ موجودی کامل شارژ می‌شود)')),
         h('div', { class: 'btns' },
-          act('➕ شارژ', 'pri', async () => { const v = mv(wAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); const x = await withCode(code => api(`/reps/${r.id}/wallet`, 'POST', { amount: v, note: wNote.value.trim(), code })); await done('✅ شارژ شد · موجودی: ' + toman(x.balance)); }),
+          act('➕ شارژ', 'pri', async () => { const v = mv(wAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); const x = await withCode(code => api(`/reps/${r.id}/wallet`, 'POST', { amount: v, note: wNote.value.trim(), as_debt: asDebtChk.checked, code })); await done('✅ شارژ شد · موجودی: ' + toman(x.balance)); }),
           act('➖ کسر', 'bad', async () => { const v = mv(wAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); const x = await withCode(code => api(`/reps/${r.id}/wallet`, 'POST', { amount: -v, note: wNote.value.trim(), code })); await done('کسر شد · موجودی: ' + toman(x.balance)); }),
           act('🧾 تراکنش‌ها', '', async () => { const x = await api(`/reps/${r.id}/log`); logBox.hidden = !logBox.hidden; logBox.replaceChildren(...(x.log.length ? x.log.map(txRow) : [h('p', { class: 'hint' }, 'تراکنشی ثبت نشده.')])); })),
         logBox,
@@ -5337,7 +5356,7 @@ async function vSet() {
           act('➕ افزودن به بدهی', '', async () => { const v = mv(dAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); await api(`/reps/${r.id}/debt`, 'POST', { delta: v }); await done('به بدهی اضافه شد'); }),
           act('➖ کم کردن (پرداخت)', '', async () => { const v = mv(dAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); await api(`/reps/${r.id}/debt`, 'POST', { delta: -v }); await done('از بدهی کم شد'); })),
         h('div', { class: 'btns', style: 'margin-top:0' }, act(r.debt_on ? '⚪ غیرفعال کردن بدهی' : '✅ فعال‌سازی بدهی', r.debt_on ? '' : 'pri', async () => { await api(`/reps/${r.id}/debt`, 'POST', { enabled: !r.debt_on }); await done(r.debt_on ? 'بدهی غیرفعال شد' : 'بدهی فعال شد'); })),
-        h('p', { class: 'hint' }, 'بدهی فقط یک دفتر ثبت است و به موجودی کیف پول دست نمی‌زند. نماینده مبلغ بدهی‌اش را در پنل خودش می‌بیند (وقتی کلید «بدهی در پنل نماینده» بالای این لیست روشن باشد).'),
+        h('p', { class: 'hint' }, 'بدهی فقط برای نمایش و پیگیری است: موجودی کیف پول دست‌نخورده می‌ماند و نماینده با وجود بدهی می‌تواند اشتراک بسازد. برای شارژِ تسویه‌ی دوره‌ای، هنگام شارژ یا تأیید درخواست، گزینه‌ی «به‌صورت بدهی» را بزنید. نماینده بدهی‌اش را در پنل خودش می‌بیند (وقتی کلید «بدهی در پنل نماینده» بالای این لیست روشن باشد).'),
         h('div', { class: 'psec' }, h('b', {}, '🧩 تمپلت‌های فعال این نماینده'), h('span', {}, 'فقط تمپلت‌های دارای قیمت قابل خرید است')),
         tplBox,
         h('div', { class: 'psec' }, h('b', {}, '🔁 پلن بعدی'), h('span', {}, 'اجازه می‌دهد نماینده برای کاربرهای خودش پلن بعدی اضافه کند (قیمت تمپلت از کیف پولش کم می‌شود؛ حداکثر ۳ پلن در صف)')),
@@ -5357,10 +5376,11 @@ async function vSet() {
         h('p', { class: 'hint' }, 'مسدود کردن، همان لحظه نماینده را از پنل بیرون می‌اندازد. تغییر رمز (دستی یا تصادفی) رمز قبلی را از کار می‌اندازد و قفل ورود را هم برمی‌دارد. ۵ بار رمز اشتباه پیاپی، حساب را قفل می‌کند تا شما دوباره فعالش کنید.')));
   };
   const tuBox = (topups.length ? h('div', { class: 'banner', style: 'margin-bottom:10px' }, h('b', {}, `💰 ${topups.length} درخواست افزایش موجودی`),
-    ...topups.map(t => { const amt = moneyIn(t.amount, 'مبلغ', { style: 'margin-top:6px' });
-      const bt = (label, cls, ap) => { const b = h('button', { class: 'btn sm ' + cls, type: 'button' }, label); b.onclick = () => run(b, async () => { await withCode(code => api('/topups/' + t.id, 'POST', { approve: ap, amount: ap ? mv(amt) : null, code })); S.setOpen = 'reps'; toast(ap ? '✅ تأیید و شارژ شد' : 'رد شد'); await pollTopups(); await vSet(); }); return b; };
+    ...topups.map(t => { const amt = moneyIn(t.amount, 'مبلغ', { style: 'margin-top:6px' }); const asD = h('input', { type: 'checkbox' });
+      const bt = (label, cls, ap) => { const b = h('button', { class: 'btn sm ' + cls, type: 'button' }, label); b.onclick = () => run(b, async () => { await withCode(code => api('/topups/' + t.id, 'POST', { approve: ap, amount: ap ? mv(amt) : null, as_debt: ap && asD.checked, code })); S.setOpen = 'reps'; toast(ap ? '✅ تأیید و شارژ شد' : 'رد شد'); await pollTopups(); await vSet(); }); return b; };
       return h('div', { style: 'margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)' }, h('div', {}, `${t.rep} — ${toman(t.amount)}`), t.note ? h('div', { class: 'hint', style: 'margin:2px 0' }, '📝 ' + t.note) : null,
-        h('div', { class: 'hint', style: 'margin:2px 0' }, new Date(t.ts * 1000).toLocaleString('fa-IR')), amt, h('div', { class: 'btns', style: 'margin-top:6px' }, bt('✅ تأیید و شارژ', 'pri', true), bt('✖ رد', 'bad', false))); })) : null);
+        h('div', { class: 'hint', style: 'margin:2px 0' }, new Date(t.ts * 1000).toLocaleString('fa-IR')), amt,
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:6px 0 0' }, asD, h('span', {}, '💳 به‌صورت بدهی (تسویه بعداً)')), h('div', { class: 'btns', style: 'margin-top:6px' }, bt('✅ تأیید و شارژ', 'pri', true), bt('✖ رد', 'bad', false))); })) : null);
   const debtSw = h('button', { class: 'btn sm ' + (debtFeature ? '' : 'pri'), type: 'button' }, debtFeature ? '⚪ غیرفعال کردن' : '✅ فعال کردن');
   debtSw.onclick = () => run(debtSw, async () => { await api('/debt/feature', 'POST', { enabled: !debtFeature }); S.setOpen = 'reps'; toast(debtFeature ? 'بدهی در پنل نماینده غیرفعال شد' : 'بدهی در پنل نماینده فعال شد'); await vSet(); });
   const debtReqN = reps.filter(x => x.debt_req || x.debt_pay).length;

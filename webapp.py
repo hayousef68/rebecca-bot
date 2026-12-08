@@ -1826,6 +1826,7 @@ async def security_settings(r: SecuritySettingsReq, request: Request):
 
 
 class WalletReq(BaseModel):
+    as_debt: bool = False         # فقط برای شارژ (مبلغ مثبت): همان مبلغ در دفتر بدهی هم ثبت شود
     amount: int = Field(ge=-10 ** 10, le=10 ** 10)
     note: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=64)
@@ -1846,6 +1847,12 @@ async def reps_wallet(rid: str, r: WalletReq, request: Request):
     except ValueError as e:
         raise HTTPException(400, str(e))
     b = w["balance"]
+    if r.as_debt and r.amount > 0 and not w.get("dup"):
+        try:
+            await asyncio.to_thread(C.set_rep_debt, rid, True, None, r.amount)
+            _audit("ادمین وب‌پنل", "شارژ به‌صورت بدهی", rid, f"{r.amount:,} تومان به بدهی اضافه شد", cat="rep")
+        except Exception:  # noqa: BLE001
+            log.exception("debt on charge")
     if not w.get("dup"):
         try:                                                     # هر شارژ/کسر دستی ادمین ← هشدار تلگرام (اگر کسی پنل را هک کند فوراً دیده می‌شود)
             _rp = C.load_config_ro()["reps"].get(rid, {})
@@ -1889,6 +1896,7 @@ async def reps_panel(rid: str, r: RepPanelReq):
 
 class TopupResolveReq(BaseModel):
     approve: bool
+    as_debt: bool = False
     amount: int | None = Field(default=None, ge=1, le=10 ** 10)
     code: str = Field(default="", max_length=64)
 
@@ -1900,7 +1908,7 @@ async def topup_resolve(tid: str, r: TopupResolveReq, request: Request):
         if t0:
             await _gate_code(request, r.code, r.amount or int(t0.get("amount") or 0), "تأیید این افزایش موجودی")
     try:
-        t = await asyncio.to_thread(C.topup_resolve, tid, r.approve, r.amount)
+        t = await asyncio.to_thread(C.topup_resolve, tid, r.approve, r.amount, bool(r.as_debt and r.approve))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"ok": True, "status": t["status"]}

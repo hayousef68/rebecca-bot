@@ -1860,8 +1860,8 @@ def topup_add(rid: str, amount: int, note: str = "") -> dict:
     return rec
 
 
-def topup_resolve(tid: str, approve: bool, amount: int | None = None) -> dict:
-    """تأیید (با شارژ کیف پول؛ مبلغ قابل اصلاح) یا رد درخواست."""
+def topup_resolve(tid: str, approve: bool, amount: int | None = None, as_debt: bool = False) -> dict:
+    """تأیید (با شارژ کیف پول؛ مبلغ قابل اصلاح) یا رد درخواست. as_debt: همان مبلغ در دفتر بدهی نماینده هم ثبت می‌شود (تسویه بعداً)؛ موجودی کیف پول کامل شارژ می‌شود."""
     out = {}
 
     def mut(c):
@@ -1877,7 +1877,15 @@ def topup_resolve(tid: str, approve: bool, amount: int | None = None) -> dict:
             if c["reps"][t["rid"]]["balance"] + amt > WALLET_MAX:
                 raise ValueError("سقف موجودی رد می‌شود.")
             c["reps"][t["rid"]]["balance"] += amt
-            _wlog(c, t["rid"], "topup", amt, "تأیید درخواست افزایش موجودی")
+            _wlog(c, t["rid"], "topup", amt, "تأیید درخواست افزایش موجودی" + (" (به‌صورت بدهی)" if as_debt else ""))
+            if as_debt:
+                _rr = c["reps"][t["rid"]]
+                _nd = int(_rr.get("debt") or 0) + amt
+                if _nd > DEBT_MAX:
+                    raise ValueError("مبلغ بدهی نامعتبر است.")
+                _rr["debt"] = _nd
+                _rr["debt_on"] = True
+                _debt_log_add(_rr, "add", amt)
             c["wallet_income"].append({"ts": time.time(), "rid": t["rid"], "amount": amt})     # تأیید درخواست ← فروش امروز
             c["wallet_tx"].append({"id": "topup:" + tid, "ts": time.time(), "rid": t["rid"], "kind": "topup", "amount": amt,
                                    "balance": c["reps"][t["rid"]]["balance"], "state": "done", "user": "", "alerted": False})
@@ -1886,7 +1894,7 @@ def topup_resolve(tid: str, approve: bool, amount: int | None = None) -> dict:
         t["done"] = int(time.time())
         out.update(t)
     update_config(mut)
-    audit_event("ادمین وب‌پنل", "بررسی درخواست افزایش موجودی", out.get("rid", ""), "تأیید شد" if out.get("status") == "approved" else "رد شد",
+    audit_event("ادمین وب‌پنل", "بررسی درخواست افزایش موجودی", out.get("rid", ""), ("تأیید شد" + (" — به‌صورت بدهی" if as_debt else "")) if out.get("status") == "approved" else "رد شد",
                 amount=out.get("amount", 0) if out.get("status") == "approved" else None)
     return out
 
