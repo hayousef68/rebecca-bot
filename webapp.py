@@ -1004,6 +1004,56 @@ async def _hide_from_sales(username: str, t_start: float):
         log.exception("hide rep purchase from sales")
 
 
+def _rep_debt_view(cfg: dict, rp: dict) -> dict:
+    """وضعیت بدهی برای نماینده؛ وقتی کلید کلی خاموش است چیزی نمایش داده نمی‌شود."""
+    if not cfg.get("debt_feature"):
+        return {"feature": False}
+    return {"feature": True, "on": bool(rp.get("debt_on")), "amount": int(rp.get("debt") or 0), "req": rp.get("debt_req"), "pay": rp.get("debt_pay"),
+            "log": list(reversed(rp.get("debt_log") or []))[:5]}
+
+
+class RepDebtAskReq(BaseModel):
+    amount: int = Field(default=0, ge=0, le=10 ** 10)
+    note: str = Field(default="", max_length=200)
+
+
+@app.post("/api/rep/debt-request")
+async def rep_debt_request(r: RepDebtAskReq, request: Request, rep=Depends(rep_guard)):
+    """درخواست دستی نماینده برای فعال‌سازی بدهی؛ تا تأیید ادمین اثری ندارد."""
+    rid = rep[0]
+    try:
+        await asyncio.to_thread(C.request_rep_debt, rid, r.amount, r.note)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _rp = C.load_config_ro()["reps"].get(rid, {})
+    _audit("نماینده", "درخواست بدهی", rid, f"مبلغ درخواستی: {r.amount:,} تومان" if r.amount else "بدون مبلغ", cat="rep")
+    try:
+        _bg_notify(f"💳 <b>درخواست فعال‌سازی بدهی</b>\nنماینده: <b>{C.esc(_rp.get('label') or _rp.get('name') or rid)}</b>\n"
+                   f"مبلغ: <b>{r.amount:,}</b> تومان\nتوضیح: {C.esc(r.note) or '—'}\nاز «تنظیمات ← نماینده‌ها» تأیید یا رد کنید.")
+    except Exception:  # noqa: BLE001
+        log.exception("notify debt request")
+    return {"ok": True}
+
+
+@app.post("/api/rep/debt-paid")
+async def rep_debt_paid(r: RepDebtAskReq, rep=Depends(rep_guard)):
+    """نماینده اعلام می‌کند بخشی/تمام بدهی را واریز کرده؛ برای ادمین پیام می‌آید و ادمین مبلغ واقعی را ثبت می‌کند."""
+    rid = rep[0]
+    try:
+        await asyncio.to_thread(C.report_rep_debt_payment, rid, r.amount, r.note)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _rp = C.load_config_ro()["reps"].get(rid, {})
+    _audit("نماینده", "اعلام واریز بدهی", rid, f"مبلغ اعلامی: {r.amount:,} تومان" if r.amount else "بدون مبلغ", cat="rep")
+    try:
+        _bg_notify(f"💸 <b>اعلام واریز بدهی</b>\nنماینده: <b>{C.esc(_rp.get('label') or _rp.get('name') or rid)}</b>\n"
+                   f"مبلغ اعلامی: <b>{r.amount:,}</b> تومان\nبدهی فعلی: {int(_rp.get('debt') or 0):,} تومان\nتوضیح: {C.esc(r.note) or '—'}\n"
+                   f"از «تنظیمات ← نماینده‌ها» مبلغ واقعی واریزشده را ثبت کنید.")
+    except Exception:  # noqa: BLE001
+        log.exception("notify debt paid")
+    return {"ok": True}
+
+
 @app.get("/api/rep/wallet")
 async def rep_wallet(rep=Depends(rep_guard)):
     rid, rp = rep
@@ -1015,7 +1065,8 @@ async def rep_wallet(rep=Depends(rep_guard)):
             "log": list(reversed(rp["log"]))[:30],
             "topups": [t for t in reversed(cfg["topups"]) if t["rid"] == rid][:15],
             "auto_ok": bool(cfg["shop"]["auto"]["enabled"] and cfg["shop"]["cards"]), "auto_cards": [dict(x) for x in cfg["shop"]["cards"]], "now": int(time.time()),
-            "zp": _rep_zp_view(cfg, rid), "defaults": {"paid_new": bool(cfg["defaults"].get("rep_buy_paid"))}}
+            "zp": _rep_zp_view(cfg, rid), "defaults": {"paid_new": bool(cfg["defaults"].get("rep_buy_paid"))},
+            "debt": _rep_debt_view(cfg, rp)}
 
 
 class RepTopupReq(BaseModel):
@@ -1471,6 +1522,80 @@ class RepNextAccessReq(BaseModel):
     enabled: bool
 
 
+class DebtFeatureReq(BaseModel):
+    enabled: bool
+
+
+@app.post("/api/debt/feature", dependencies=[Depends(guard)])
+async def debt_feature(r: DebtFeatureReq):
+    """کلید کلی: نمایش/عدم نمایش بخش بدهی در پنل نماینده‌ها."""
+    v = await asyncio.to_thread(C.set_debt_feature, r.enabled)
+    _audit("ادمین وب‌پنل", "قابلیت بدهی پنل نماینده", "", "فعال شد" if v else "غیرفعال شد", cat="sys")
+    return {"ok": True, "debt_feature": v}
+
+
+class RepDebtReq(BaseModel):
+    enabled: bool | None = None
+    amount: int | None = Field(default=None, ge=0, le=10 ** 10)       # مقدار جدید (ویرایش دستی)
+    delta: int | None = Field(default=None, ge=-10 ** 10, le=10 ** 10)   # افزودن (+) یا کم کردن (−)
+
+
+@app.post("/api/reps/{rid}/debt", dependencies=[Depends(guard)])
+async def reps_debt(rid: str, r: RepDebtReq, request: Request):
+    """ادمین: فعال/غیرفعال کردن بدهی یک نماینده و ویرایش دستی مبلغ بدهی (دفتر ثبت؛ موجودی کیف پول تغییر نمی‌کند)."""
+    if r.enabled is None and r.amount is None and r.delta is None:
+        raise HTTPException(400, "چیزی برای تغییر ارسال نشده است.")
+    try:
+        before = C.load_config_ro()["reps"].get(rid, {})
+        b_debt, b_on = int(before.get("debt") or 0), bool(before.get("debt_on"))
+        out = await asyncio.to_thread(C.set_rep_debt, rid, r.enabled, r.amount, r.delta)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    parts = []
+    if r.enabled is not None and r.enabled != b_on:
+        parts.append("بدهی فعال شد" if r.enabled else "بدهی غیرفعال شد")
+    if out["debt"] != b_debt:
+        parts.append(f"بدهی {b_debt:,} ← {out['debt']:,} تومان")
+    if parts:
+        _audit("ادمین وب‌پنل", "تغییر بدهی نماینده", rid, "، ".join(parts), cat="rep")
+        try:
+            _bg_notify(f"💳 <b>تغییر بدهی نماینده</b>\nنماینده: <b>{C.esc(before.get('label') or before.get('name') or rid)}</b>\n{C.esc('، '.join(parts))}\nIP: <code>{C.esc(_client_ip(request))}</code>")
+        except Exception:  # noqa: BLE001
+            log.exception("notify debt change")
+    return {"ok": True, **out}
+
+
+class DebtResolveReq(BaseModel):
+    approve: bool
+
+
+@app.post("/api/reps/{rid}/debt-request", dependencies=[Depends(guard)])
+async def reps_debt_request(rid: str, r: DebtResolveReq):
+    """ادمین: تأیید یا رد درخواست فعال‌سازی بدهی نماینده."""
+    try:
+        out = await asyncio.to_thread(C.resolve_rep_debt_req, rid, r.approve)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _audit("ادمین وب‌پنل", "بررسی درخواست بدهی", rid, "تأیید شد" if r.approve else "رد شد", cat="rep")
+    return {"ok": True, **out}
+
+
+class DebtPayResolveReq(BaseModel):
+    approve: bool
+    amount: int | None = Field(default=None, ge=1, le=10 ** 10)    # مبلغ واقعی واریزشده (ادمین وارد می‌کند)
+
+
+@app.post("/api/reps/{rid}/debt-payment", dependencies=[Depends(guard)])
+async def reps_debt_payment(rid: str, r: DebtPayResolveReq):
+    """ادمین: ثبت مبلغ واریزشده‌ی بدهی (از بدهی کم می‌شود) یا رد اعلام واریز."""
+    try:
+        out = await asyncio.to_thread(C.resolve_rep_debt_payment, rid, r.approve, r.amount)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    _audit("ادمین وب‌پنل", "ثبت واریز بدهی نماینده", rid, f"{out.get('paid', 0):,} تومان واریز ثبت شد — باقی‌مانده {out['debt']:,}" if r.approve else "اعلام واریز رد شد", cat="rep")
+    return {"ok": True, **out}
+
+
 @app.post("/api/reps/{rid}/next-plan-access", dependencies=[Depends(guard)])
 async def reps_next_plan_access(rid: str, r: RepNextAccessReq):
     try:
@@ -1545,8 +1670,10 @@ async def reps_list():
         for r in m.values():
             cnt[r] = cnt.get(r, 0) + 1
     return {"reps": [{"id": i, "name": r["name"], "label": r["label"], "blocked": r["blocked"], "locked": r["locked"], "fails": r["fails"], "locked_at": r["locked_at"],
-                      "count": cnt.get(i, 0), "created": r["created"], "balance": r["balance"], "tpls": r["tpls"], "panel": r["panel"], "next_plan": bool(r.get("next_plan"))}
+                      "count": cnt.get(i, 0), "created": r["created"], "balance": r["balance"], "tpls": r["tpls"], "panel": r["panel"], "next_plan": bool(r.get("next_plan")),
+                      "debt_on": bool(r.get("debt_on")), "debt": int(r.get("debt") or 0), "debt_req": r.get("debt_req"), "debt_pay": r.get("debt_pay")}
                      for i, r in cfg["reps"].items()],
+            "debt_feature": bool(cfg.get("debt_feature")),
             "topups": [{**t, "rep": cfg["reps"][t["rid"]]["label"] or cfg["reps"][t["rid"]]["name"]} for t in cfg["topups"] if t["status"] == "pending"]}
 
 
@@ -3315,6 +3442,7 @@ async def rep_dashboard(rep=Depends(rep_guard)):
         "templates": sorted(templates.values(), key=lambda t: -t["count"])[:8],
         "total_users": total_users,
         "next_plan_enabled": bool(rp.get("next_plan")),
+        "debt": _rep_debt_view(cfg, rp),
     }
 
 

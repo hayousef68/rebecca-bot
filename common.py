@@ -95,6 +95,7 @@ DEFAULT_CFG = {
     "defaults": {"create_send_link_single": False, "create_send_qr_single": False, "create_send_link_group": False, "create_send_qr_group": False, "create_unpaid": False,
                  "renew_reset_usage": True, "renew_unpaid": False, "next_add_remaining": False,
                  "activate_unpaid": False, "rep_buy_paid": False, "top_alerts": True},
+    "debt_feature": False,        # کلید کلی «بدهی» برای پنل نماینده (ادمین روشن/خاموش می‌کند)
     "reminders": {"enabled": True, "hour": 10, "days": 3, "low_pct": 10},
     "unpaid": {"hours": 24, "pending": {}},   # تمدیدهای «واریز نشده»: pending = {panel_id: {username: {"due": ts, "set": ts}}}
     "web": {"user": "admin", "salt": "", "hash": "", "secret": "", "totp": "", "totp_pending": "", "totp_last": 0, "recovery": [], "known_ips": []},
@@ -560,9 +561,11 @@ def _normalize(data: dict) -> dict:
                               "blocked": bool(r.get("blocked")), "created": int(r.get("created") or 0),
                               "locked": bool(r.get("locked")), "fails": max(0, int(r.get("fails") or 0)), "locked_at": int(r.get("locked_at") or 0),
                               "balance": int(r.get("balance") or 0), "panel": str(r.get("panel") or ""), "next_plan": bool(r.get("next_plan")),
+                              "debt_on": bool(r.get("debt_on")), "debt": max(0, int(r.get("debt") or 0)), "debt_req": _debt_req_clean(r.get("debt_req")), "debt_pay": _debt_req_clean(r.get("debt_pay")), "debt_log": _debt_log_clean(r.get("debt_log")),
                               "tpls": [str(x) for x in (r.get("tpls") if isinstance(r.get("tpls"), list) else []) if str(x) in tpls],
                               "log": [e for e in (r.get("log") if isinstance(r.get("log"), list) else []) if isinstance(e, dict)][-WALLET_LOG_MAX:]}
     cfg["reps"] = reps
+    cfg["debt_feature"] = bool(cfg.get("debt_feature"))
     tu = []
     for t in (cfg.get("topups") if isinstance(cfg.get("topups"), list) else []):
         try:
@@ -1205,7 +1208,7 @@ def create_rep(name: str, password: str = "", label: str = "") -> dict:
         rid = "r" + secrets.token_hex(4)
         c["reps"][rid] = {"name": name, "label": (label or "").strip()[:60], **hash_password(password), "blocked": False, "created": int(time.time()),
                           "locked": False, "fails": 0, "locked_at": 0,
-                          "balance": 0, "panel": "", "next_plan": False, "tpls": [], "log": []}
+                          "balance": 0, "panel": "", "next_plan": False, "debt_on": False, "debt": 0, "debt_req": None, "debt_pay": None, "debt_log": [], "tpls": [], "log": []}
         out.update(id=rid, name=name)
     update_config(mut)
     return {**out, "password": password}
@@ -1492,6 +1495,146 @@ def add_user_labels(pid: str, username: str, labels, remove: bool = False) -> li
         nxt = normalize_labels(cur + add)
     set_user_labels(pid, username, nxt)
     return nxt
+
+
+def _debt_req_clean(v) -> dict | None:
+    """درخواست فعال‌سازی بدهی از طرف نماینده؛ فقط یک درخواست در انتظار نگه‌داری می‌شود."""
+    if not isinstance(v, dict):
+        return None
+    try:
+        return {"ts": int(v.get("ts") or 0), "amount": max(0, int(v.get("amount") or 0)), "note": str(v.get("note") or "")[:200]}
+    except (TypeError, ValueError):
+        return None
+
+
+DEBT_MAX = 10 ** 10
+
+
+def _debt_log_clean(v) -> list:
+    out = []
+    for x in (v if isinstance(v, list) else []):
+        try:
+            if isinstance(x, dict):
+                out.append({"ts": int(x.get("ts") or 0), "type": str(x.get("type") or "")[:10], "amount": int(x.get("amount") or 0), "debt": int(x.get("debt") or 0)})
+        except (TypeError, ValueError):
+            continue
+    return out[-30:]
+
+
+def _debt_log_add(r: dict, kind: str, amount: int) -> None:
+    r["debt_log"] = (_debt_log_clean(r.get("debt_log")) + [{"ts": int(time.time()), "type": kind, "amount": int(amount), "debt": int(r.get("debt") or 0)}])[-30:]
+
+
+def report_rep_debt_payment(rid: str, amount: int, note: str) -> bool:
+    """نماینده: اعلام واریز بخشی/تمام بدهی؛ تا ثبت ادمین از بدهی کم نمی‌شود."""
+    def mut(c):
+        if not c.get("debt_feature"):
+            raise ValueError("قابلیت بدهی فعال نیست.")
+        r = c["reps"][rid]
+        if int(r.get("debt") or 0) <= 0:
+            raise ValueError("بدهی‌ای برای شما ثبت نشده است.")
+        if r.get("debt_pay"):
+            raise ValueError("اعلام واریز قبلی شما هنوز در انتظار بررسی است.")
+        r["debt_pay"] = {"ts": int(time.time()), "amount": max(0, min(int(amount), DEBT_MAX)), "note": str(note or "")[:200]}
+    update_config(mut)
+    return True
+
+
+def resolve_rep_debt_payment(rid: str, approve: bool, amount: int | None = None) -> dict:
+    """ادمین: مبلغِ واقعاً واریزشده را ثبت می‌کند؛ همان مبلغ از بدهی کم می‌شود و باقی‌مانده به نماینده نشان داده می‌شود."""
+    out: dict = {}
+
+    def mut(c):
+        r = c["reps"].get(rid)
+        if not r:
+            raise ValueError("نماینده پیدا نشد.")
+        pay = r.get("debt_pay")
+        if not pay:
+            raise ValueError("اعلام واریزی در انتظار نیست.")
+        if approve:
+            amt = int(amount if amount is not None else pay.get("amount") or 0)
+            if amt <= 0:
+                raise ValueError("مبلغ واریزشده را وارد کنید.")
+            debt = int(r.get("debt") or 0)
+            if amt > debt:
+                raise ValueError(f"مبلغ از کل بدهی ({debt:,} تومان) بیشتر است.")
+            r["debt"] = debt - amt
+            _debt_log_add(r, "paid", amt)
+            out["paid"] = amt
+        r["debt_pay"] = None
+        out.update(debt=int(r.get("debt") or 0))
+    update_config(mut)
+    return out
+
+
+def set_rep_debt(rid: str, enabled: bool | None = None, amount: int | None = None, delta: int | None = None) -> dict:
+    """ادمین: فعال/غیرفعال کردن بدهی نماینده و ویرایش دستی مبلغ (amount = مقدار جدید، delta = افزودن/کاستن). فقط یک دفترِ ثبت است؛ به کیف پول دست نمی‌زند."""
+    out: dict = {}
+
+    def mut(c):
+        if rid not in c["reps"]:
+            raise ValueError("نماینده پیدا نشد.")
+        r = c["reps"][rid]
+        if enabled is not None:
+            r["debt_on"] = bool(enabled)
+            if enabled:
+                r["debt_req"] = None            # با فعال‌سازی، درخواست در انتظار بسته می‌شود
+        if amount is not None:
+            if not (0 <= int(amount) <= DEBT_MAX):
+                raise ValueError("مبلغ بدهی نامعتبر است.")
+            r["debt"] = int(amount)
+            _debt_log_add(r, "set", int(amount))
+        elif delta is not None:
+            nv = int(r.get("debt") or 0) + int(delta)
+            if nv < 0:
+                raise ValueError("بدهی نمی‌تواند منفی شود.")
+            if nv > DEBT_MAX:
+                raise ValueError("مبلغ بدهی نامعتبر است.")
+            r["debt"] = nv
+            _debt_log_add(r, "add" if delta > 0 else "sub", abs(int(delta)))
+        out.update(debt_on=bool(r.get("debt_on")), debt=int(r.get("debt") or 0))
+    update_config(mut)
+    return out
+
+
+def request_rep_debt(rid: str, amount: int, note: str) -> bool:
+    """نماینده: درخواست دستی فعال‌سازی بدهی (تا تأیید ادمین هیچ تغییری در بدهی ایجاد نمی‌شود)."""
+    def mut(c):
+        if not c.get("debt_feature"):
+            raise ValueError("قابلیت بدهی فعال نیست.")
+        r = c["reps"][rid]
+        if r.get("debt_on"):
+            raise ValueError("بدهی برای شما فعال است.")
+        if r.get("debt_req"):
+            raise ValueError("درخواست قبلی شما هنوز در انتظار بررسی است.")
+        r["debt_req"] = {"ts": int(time.time()), "amount": max(0, min(int(amount), DEBT_MAX)), "note": str(note or "")[:200]}
+    update_config(mut)
+    return True
+
+
+def resolve_rep_debt_req(rid: str, approve: bool) -> dict:
+    """ادمین: تأیید (بدهی فعال می‌شود) یا رد درخواست نماینده."""
+    out: dict = {}
+
+    def mut(c):
+        r = c["reps"].get(rid)
+        if not r:
+            raise ValueError("نماینده پیدا نشد.")
+        if not r.get("debt_req"):
+            raise ValueError("درخواستی در انتظار نیست.")
+        if approve:
+            r["debt_on"] = True
+        r["debt_req"] = None
+        out.update(debt_on=bool(r.get("debt_on")), debt=int(r.get("debt") or 0))
+    update_config(mut)
+    return out
+
+
+def set_debt_feature(enabled: bool) -> bool:
+    def mut(c):
+        c["debt_feature"] = bool(enabled)
+    update_config(mut)
+    return bool(enabled)
 
 
 def set_rep_next_plan(rid: str, enabled: bool) -> bool:
