@@ -1528,8 +1528,6 @@ def _debt_log_add(r: dict, kind: str, amount: int) -> None:
 def report_rep_debt_payment(rid: str, amount: int, note: str) -> bool:
     """نماینده: اعلام واریز بخشی/تمام بدهی؛ تا ثبت ادمین از بدهی کم نمی‌شود."""
     def mut(c):
-        if not c.get("debt_feature"):
-            raise ValueError("قابلیت بدهی فعال نیست.")
         r = c["reps"][rid]
         if int(r.get("debt") or 0) <= 0:
             raise ValueError("بدهی‌ای برای شما ثبت نشده است.")
@@ -1593,6 +1591,37 @@ def set_rep_debt(rid: str, enabled: bool | None = None, amount: int | None = Non
             r["debt"] = nv
             _debt_log_add(r, "add" if delta > 0 else "sub", abs(int(delta)))
         out.update(debt_on=bool(r.get("debt_on")), debt=int(r.get("debt") or 0))
+    update_config(mut)
+    return out
+
+
+def debt_adjust_in(c: dict, rid: str, delta: int, kind: str) -> int:
+    """داخل update_config: بدهی نماینده را خودکار کم/زیاد می‌کند (شارژ دستی/تأیید درخواست ← +، کسر دستی ← −).
+    کاهش هیچ‌وقت بدهی را منفی نمی‌کند (حداقل صفر). با اولین افزایش، بخش بدهی برای نماینده خودکار فعال می‌شود. مبلغ واقعاً اعمال‌شده را برمی‌گرداند."""
+    r = c["reps"][rid]
+    cur = int(r.get("debt") or 0)
+    nv = max(0, cur + int(delta))
+    if nv > DEBT_MAX:
+        raise ValueError("مبلغ بدهی نامعتبر است.")
+    applied = nv - cur
+    if applied == 0:
+        return 0
+    r["debt"] = nv
+    if applied > 0:
+        r["debt_on"] = True
+        r["debt_req"] = None
+    _debt_log_add(r, kind, abs(applied))
+    return applied
+
+
+def rep_debt_adjust(rid: str, delta: int, kind: str) -> dict:
+    out: dict = {}
+
+    def mut(c):
+        if rid not in c["reps"]:
+            raise ValueError("نماینده پیدا نشد.")
+        out["applied"] = debt_adjust_in(c, rid, delta, kind)
+        out["debt"] = int(c["reps"][rid].get("debt") or 0)
     update_config(mut)
     return out
 
@@ -1860,7 +1889,7 @@ def topup_add(rid: str, amount: int, note: str = "") -> dict:
     return rec
 
 
-def topup_resolve(tid: str, approve: bool, amount: int | None = None, as_debt: bool = False) -> dict:
+def topup_resolve(tid: str, approve: bool, amount: int | None = None, as_debt: bool = True) -> dict:
     """تأیید (با شارژ کیف پول؛ مبلغ قابل اصلاح) یا رد درخواست. as_debt: همان مبلغ در دفتر بدهی نماینده هم ثبت می‌شود (تسویه بعداً)؛ موجودی کیف پول کامل شارژ می‌شود."""
     out = {}
 
@@ -1879,13 +1908,7 @@ def topup_resolve(tid: str, approve: bool, amount: int | None = None, as_debt: b
             c["reps"][t["rid"]]["balance"] += amt
             _wlog(c, t["rid"], "topup", amt, "تأیید درخواست افزایش موجودی" + (" (به‌صورت بدهی)" if as_debt else ""))
             if as_debt:
-                _rr = c["reps"][t["rid"]]
-                _nd = int(_rr.get("debt") or 0) + amt
-                if _nd > DEBT_MAX:
-                    raise ValueError("مبلغ بدهی نامعتبر است.")
-                _rr["debt"] = _nd
-                _rr["debt_on"] = True
-                _debt_log_add(_rr, "add", amt)
+                debt_adjust_in(c, t["rid"], amt, "topup")
             c["wallet_income"].append({"ts": time.time(), "rid": t["rid"], "amount": amt})     # تأیید درخواست ← فروش امروز
             c["wallet_tx"].append({"id": "topup:" + tid, "ts": time.time(), "rid": t["rid"], "kind": "topup", "amount": amt,
                                    "balance": c["reps"][t["rid"]]["balance"], "state": "done", "user": "", "alerted": False})

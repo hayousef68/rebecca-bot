@@ -1005,10 +1005,10 @@ async def _hide_from_sales(username: str, t_start: float):
 
 
 def _rep_debt_view(cfg: dict, rp: dict) -> dict:
-    """وضعیت بدهی برای نماینده؛ وقتی کلید کلی خاموش است چیزی نمایش داده نمی‌شود."""
-    if not cfg.get("debt_feature"):
-        return {"feature": False}
-    return {"feature": True, "on": bool(rp.get("debt_on")), "amount": int(rp.get("debt") or 0), "req": rp.get("debt_req"), "pay": rp.get("debt_pay"),
+    """وضعیت بدهی برای نماینده. بدهی‌ای که با شارژ/کسر دستی یا تأیید درخواست ثبت شده همیشه نمایش داده می‌شود؛
+    کلید کلی (feature) فقط مشخص می‌کند نماینده بتواند «درخواست فعال‌سازی بدهی» بدهد یا نه."""
+    amount = int(rp.get("debt") or 0)
+    return {"feature": bool(cfg.get("debt_feature")), "on": bool(rp.get("debt_on")) or amount > 0, "amount": amount, "req": rp.get("debt_req"), "pay": rp.get("debt_pay"),
             "log": list(reversed(rp.get("debt_log") or []))[:5]}
 
 
@@ -1826,7 +1826,7 @@ async def security_settings(r: SecuritySettingsReq, request: Request):
 
 
 class WalletReq(BaseModel):
-    as_debt: bool = False         # فقط برای شارژ (مبلغ مثبت): همان مبلغ در دفتر بدهی هم ثبت شود
+    as_debt: bool = True          # پیش‌فرض روشن: شارژ ← به بدهی اضافه می‌شود، کسر ← از بدهی کم می‌شود (حداقل صفر)
     amount: int = Field(ge=-10 ** 10, le=10 ** 10)
     note: str = Field(default="", max_length=120)
     code: str = Field(default="", max_length=64)
@@ -1847,12 +1847,15 @@ async def reps_wallet(rid: str, r: WalletReq, request: Request):
     except ValueError as e:
         raise HTTPException(400, str(e))
     b = w["balance"]
-    if r.as_debt and r.amount > 0 and not w.get("dup"):
+    debt_now = None
+    if r.as_debt and not w.get("dup"):
         try:
-            await asyncio.to_thread(C.set_rep_debt, rid, True, None, r.amount)
-            _audit("ادمین وب‌پنل", "شارژ به‌صورت بدهی", rid, f"{r.amount:,} تومان به بدهی اضافه شد", cat="rep")
+            d = await asyncio.to_thread(C.rep_debt_adjust, rid, r.amount, "charge" if r.amount > 0 else "deduct")
+            debt_now = d["debt"]
+            if d["applied"]:
+                _audit("ادمین وب‌پنل", "ثبت در بدهی نماینده" , rid, f"{'+' if d['applied'] > 0 else '−'}{abs(d['applied']):,} تومان ← بدهی: {d['debt']:,} تومان", cat="rep")
         except Exception:  # noqa: BLE001
-            log.exception("debt on charge")
+            log.exception("debt on wallet adjust")
     if not w.get("dup"):
         try:                                                     # هر شارژ/کسر دستی ادمین ← هشدار تلگرام (اگر کسی پنل را هک کند فوراً دیده می‌شود)
             _rp = C.load_config_ro()["reps"].get(rid, {})
@@ -1864,7 +1867,9 @@ async def reps_wallet(rid: str, r: WalletReq, request: Request):
             await _notify_low_wallet(rid, b)
         except Exception:  # noqa: BLE001
             log.exception("notify low wallet")
-    return {"ok": True, "balance": b, "duplicate": bool(w.get("dup"))}
+    if debt_now is None:
+        debt_now = int((C.load_config_ro()["reps"].get(rid) or {}).get("debt") or 0)
+    return {"ok": True, "balance": b, "debt": debt_now, "duplicate": bool(w.get("dup"))}
 
 
 class RepTplsReq(BaseModel):
@@ -1896,7 +1901,7 @@ async def reps_panel(rid: str, r: RepPanelReq):
 
 class TopupResolveReq(BaseModel):
     approve: bool
-    as_debt: bool = False
+    as_debt: bool = True          # پیش‌فرض: مبلغِ تأییدشده به بدهی نماینده اضافه شود
     amount: int | None = Field(default=None, ge=1, le=10 ** 10)
     code: str = Field(default="", max_length=64)
 
