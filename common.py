@@ -108,6 +108,7 @@ DEFAULT_CFG = {
     "rep_sales": [],     # خرید/تمدید نماینده‌ها با کیف پول (برای «فروش روزانه» در پنل نماینده؛ بازگشت وجه با مبلغ منفی): [{ts, rid, amount}]
     "topups": [],        # درخواست‌های افزایش موجودی نماینده‌ها: [{id, rid, amount, note, ts, status: pending|approved|rejected, done}]
     "rep_notes": {},     # اسم/یادداشت نماینده برای هر کاربرش: {panel_id: {username: note}}
+    "user_labels": {},   # برچسب‌های کاربر (VIP، بدهکار، تست و…): {panel_id: {username: ["برچسب", ...]}}
     # فروشگاه (ربات فروش مشتری): توکن ربات جدا، کارت، پلن‌ها، مشتری‌ها با کیف پول، سفارش‌ها (خرید/تمدید/شارژ با رسید) و دفتر تراکنش
     "shop": {"enabled": True, "token": "", "panel": "", "card": {"number": "", "holder": "", "bank": ""}, "plans": [], "welcome": "", "support": "",
              "min_topup": 10000, "max_topup": 50000000, "receipt_hours": 24, "customers": {}, "orders": [], "tx": [],
@@ -1414,6 +1415,83 @@ def set_rep_note(rid: str, pid: str, username: str, note: str) -> str:
             m.pop(username, None)
     update_config(mut)
     return note
+
+
+LABEL_MAX_LEN = 24          # حداکثر طول یک برچسب
+LABEL_MAX_COUNT = 10         # حداکثر تعداد برچسب برای هر کاربر
+LABEL_MAX_TOTAL = 60         # حداکثر تعداد برچسب‌های یکتا در کل پنل
+
+
+def normalize_labels(labels) -> list[str]:
+    """برچسب‌ها را تمیز و یکتا می‌کند (طول، تعداد و نویسه‌های کنترلی محدود می‌شود)."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in (labels or []):
+        s = " ".join(str(raw).replace("\u200c", " ").split())[:LABEL_MAX_LEN]
+        if not s:
+            continue
+        key = s.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(s)
+        if len(out) >= LABEL_MAX_COUNT:
+            break
+    return out
+
+
+def user_labels_of(cfg: dict, pid: str, username: str) -> list[str]:
+    """برچسب‌های یک کاربر از روی کانفیگ (بدون تغییر آن)."""
+    try:
+        return list((cfg.get("user_labels") or {}).get(str(pid), {}).get(username, []) or [])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def all_labels(cfg: dict, pid: str | None = None) -> list[str]:
+    """همه‌ی برچسب‌های یکتا (و تعداد کاربران هرکدام)."""
+    data = (cfg.get("user_labels") or {}) if isinstance(cfg, dict) else {}
+    if pid is not None:
+        data = {str(pid): data.get(str(pid), {})}
+    counts: dict[str, int] = {}
+    for m in data.values():
+        for user, labels in (m or {}).items():
+            for lb in (labels or []):
+                counts[lb] = counts.get(lb, 0) + 1
+    return [{"label": k, "count": v} for k, v in sorted(counts.items(), key=lambda x: (-x[1], x[0]))][:LABEL_MAX_TOTAL]
+
+
+def set_user_labels(pid: str, username: str, labels) -> list[str]:
+    """برچسب‌های کاربر را جایگزین می‌کند (لیست خالی = حذف همه). برچسب‌های نهایی برمی‌گردد."""
+    pid, username = str(pid), str(username)
+    clean = normalize_labels(labels)
+
+    def mut(c):
+        m = c.setdefault("user_labels", {})
+        pm = m.setdefault(pid, {})
+        if clean:
+            pm[username] = clean
+        else:
+            pm.pop(username, None)
+        if not pm:
+            m.pop(pid, None)
+    update_config(mut)
+    return clean
+
+
+def add_user_labels(pid: str, username: str, labels, remove: bool = False) -> list[str]:
+    """برچسب‌ها را به کاربر اضافه (یا از او حذف) می‌کند و لیست نهایی را برمی‌گرداند."""
+    pid, username = str(pid), str(username)
+    cfg = load_config_ro()
+    cur = user_labels_of(cfg, pid, username)
+    add = normalize_labels(labels)
+    if remove:
+        drop = {x.casefold() for x in add}
+        nxt = [x for x in cur if x.casefold() not in drop]
+    else:
+        nxt = normalize_labels(cur + add)
+    set_user_labels(pid, username, nxt)
+    return nxt
 
 
 def set_rep_next_plan(rid: str, enabled: bool) -> bool:

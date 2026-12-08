@@ -8,7 +8,7 @@
 <title>ورود | پنل ربکا</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{var t=localStorage.getItem("rb-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("rb-theme");if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"midnight":"light";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14; --s0: #0f131c; --s1: #141a24; --s2: #1c2432;
@@ -105,9 +105,82 @@ input:focus { border-color: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, 
 .foot.ok { color: var(--ok); }
 .pill { background: var(--s1); color: var(--tx); border: 1px solid var(--line); }
 .themesel { cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 5px 10px; border-radius: 10px; }
+
+/* ───────── تم‌های تازه + حرکت روان (هماهنگ با وب‌پنل) ───────── */
+:root {
+  --dur-1: .15s; --dur-2: .26s; --dur-3: .44s; --dur-4: .72s;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.42, .64, 1);
+}
+html[data-theme=aurora] {
+  --bg: #05080f; --s0: rgba(14, 20, 40, .46); --s1: rgba(23, 31, 60, .55); --s2: rgba(38, 48, 88, .68);
+  --line: rgba(148, 172, 235, .17); --tx: #e9eefc; --mu: #92a1c7; --fg: #fff;
+  --ac: #8b7bf7; --ac2: #2fd6c3; --ac-ink: #05080f;
+  --bad: #ff6b8a; --ok: #37d99a;
+  color-scheme: dark;
+}
+html[data-theme=linen] {
+  --bg: #f6f2ea; --s0: #fffdf8; --s1: #fff; --s2: #f0e8db; --line: #e3d8c6;
+  --tx: #2b2320; --mu: #7c7065; --fg: #1b1512;
+  --ac: #b4531f; --ac2: #1d6f6a; --ac-ink: #fff;
+  --bad: #b32424; --ok: #157f3d;
+  color-scheme: light;
+}
+#bgfx { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity var(--dur-4) var(--ease); }
+html[data-theme=aurora] #bgfx { opacity: 1; }
+#bgfx i { position: absolute; display: block; border-radius: 50%; will-change: transform; }
+#bgfx i:nth-child(1) { width: 80vmax; height: 80vmax; top: -34vmax; left: -28vmax; background: radial-gradient(circle at center, color-mix(in srgb, var(--ac) 52%, transparent), transparent 64%); animation: auroraA 27s var(--ease) infinite alternate; }
+#bgfx i:nth-child(2) { width: 68vmax; height: 68vmax; top: -22vmax; right: -26vmax; background: radial-gradient(circle at center, color-mix(in srgb, var(--ac2) 40%, transparent), transparent 64%); animation: auroraB 33s var(--ease) infinite alternate; }
+#bgfx i:nth-child(3) { width: 76vmax; height: 76vmax; bottom: -38vmax; left: 14vmax; background: radial-gradient(circle at center, rgba(236, 72, 153, .26), transparent 64%); animation: auroraC 39s var(--ease) infinite alternate; }
+@keyframes auroraA { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(12vmax, 8vmax, 0) scale(1.16); } }
+@keyframes auroraB { from { transform: translate3d(0, 0, 0) scale(1.08); } to { transform: translate3d(-10vmax, 10vmax, 0) scale(.94); } }
+@keyframes auroraC { from { transform: translate3d(0, 0, 0) scale(.96); } to { transform: translate3d(9vmax, -11vmax, 0) scale(1.14); } }
+html[data-theme=aurora] body { background-image: none; }
+html[data-theme=aurora] .card {
+  background: color-mix(in srgb, var(--s1) 82%, transparent);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+}
+html[data-theme=aurora] .brand .logo { box-shadow: 0 12px 34px -8px color-mix(in srgb, var(--ac) 62%, transparent); }
+html[data-theme=linen] .logo { box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--ac) 55%, transparent); }
+.wrap { animation: wrapIn .55s var(--ease-out); }
+@keyframes wrapIn { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); } to { opacity: 1; transform: none; } }
+.btn { transition: transform .1s var(--ease), filter .22s var(--ease), box-shadow .22s var(--ease), opacity .15s; }
+.btn:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--ac) 55%, transparent); }
+.theme-btn {
+  position: fixed; top: 12px; inset-inline-start: 12px; z-index: 30;
+  width: 38px; height: 38px; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; padding: 0;
+  background: var(--s1); color: var(--mu); border: 1px solid var(--line);
+  transition: transform .15s var(--ease), border-color .2s var(--ease);
+}
+.theme-btn:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--ac) 45%, var(--line)); }
+.theme-btn .tdot { width: 15px; height: 15px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 26%, transparent); transition: background .3s var(--ease); }
+.theme-pop {
+  position: fixed; top: 58px; inset-inline-start: 12px; z-index: 31;
+  width: min(300px, calc(100vw - 24px));
+  background: var(--s1); border: 1px solid var(--line); border-radius: 15px; padding: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .45);
+  animation: tfade .18s var(--ease-out);
+}
+@keyframes tfade { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+.tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tcard { border: 1px solid var(--line); background: var(--s0); border-radius: 12px; padding: 6px 6px 7px; cursor: pointer; display: grid; gap: 5px; justify-items: center; transition: transform .15s var(--ease), border-color .2s var(--ease); }
+.tcard:hover { transform: translateY(-2px); }
+.tcard.on { border-color: var(--ac); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 26%, transparent); }
+.tprev { width: 100%; aspect-ratio: 16 / 11; border-radius: 8px; background: linear-gradient(135deg, var(--p1), var(--p2) 62%, var(--p3)); position: relative; overflow: hidden; }
+.tprev::after { content: ""; position: absolute; inset-inline: 7px; bottom: 6px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .6); box-shadow: 0 -9px 0 -2px rgba(255, 255, 255, .3); }
+.tname { font-size: 10.5px; font-weight: 700; color: var(--mu); }
+.tcard.on .tname { color: var(--ac); }
+.tauto { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; font-size: var(--fs-xs); color: var(--mu); }
+.tauto button { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: var(--s0); color: var(--mu); cursor: pointer; font: inherit; }
+.tauto button.on { border-color: var(--ac); color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, transparent); }
+
 </style>
 </head>
 <body>
+<div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="orb a"></div><div class="orb b"></div>
 <main class="wrap">
   <div class="brand">
@@ -179,15 +252,92 @@ card.addEventListener('submit', async e => {
   btn.disabled = false; btn.classList.remove('load'); $('#gt').textContent = pre ? 'تأیید و ورود' : 'ورود به پنل';
 });
 </script>
-<select id="themesel" class="pill themesel" aria-label="قالب" style="position:fixed;top:12px;inset-inline-start:12px"></select>
+<button id="themebtn" class="theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button>
 <script>
-(function(){var T=[["midnight","🌙 نیمه‌شب"],["violet","🟣 بنفش"],["light","☀️ روشن"],["ocean","🌊 اقیانوس"],["emerald","🌿 زمرد"],["rose","🌸 رز"],["sunset","🟠 کهربایی"]];
-function apply(t){var r=document.documentElement;if(t==="midnight")delete r.dataset.theme;else r.dataset.theme=t;
- var m=document.querySelector('meta[name=color-scheme]');if(m)m.content=t==="light"?"light":"dark"}
-var cur="midnight";try{cur=localStorage.getItem("rb-theme")||"midnight"}catch(e){}apply(cur);
-var s=document.getElementById("themesel");if(!s)return;
-T.forEach(function(x){var o=document.createElement("option");o.value=x[0];o.textContent=x[1];if(x[0]===cur)o.selected=true;s.appendChild(o)});
-s.onchange=function(){apply(s.value);try{localStorage.setItem("rb-theme",s.value)}catch(e){}}})();
+(function () {
+  var T = [
+    ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
+    ["midnight", "نیمه‌شب", "#0b0e14", "#7aa2f7", "#7dcfff"],
+    ["linen", "کتان", "#f6f2ea", "#b4531f", "#1d6f6a"],
+    ["violet", "بنفش", "#090d16", "#6366f1", "#22d3ee"],
+    ["light", "روشن", "#f1f5f9", "#4f46e5", "#0284c7"],
+    ["ocean", "اقیانوس", "#041016", "#06b6d4", "#3b82f6"],
+    ["emerald", "زمرد", "#05110d", "#10b981", "#84cc16"],
+    ["rose", "رز", "#13080e", "#f43f5e", "#a855f7"],
+    ["sunset", "کهربایی", "#110c06", "#f59e0b", "#ea580c"]
+  ];
+  var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
+  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "midnight" : "light") : t; }
+  function accentOf(real) { var r = T.filter(function (x) { return x[0] === real; })[0]; return r ? r[3] : "#7aa2f7"; }
+  function apply(t, animate) {
+    var r = document.documentElement, real = resolve(t);
+    var swap = function () {
+      if (real === "midnight") delete r.dataset.theme; else r.dataset.theme = real;
+      var m = document.querySelector('meta[name=color-scheme]');
+      if (m) m.content = (real === "light" || real === "linen") ? "light" : "dark";
+      var dot = document.querySelector(".theme-btn .tdot");
+      if (dot) dot.style.background = accentOf(real);
+    };
+    if (animate && document.startViewTransition && !reduced()) {
+      try { document.startViewTransition(swap); return; } catch (e) {}
+    }
+    swap();
+  }
+  var cur = "midnight";
+  try { cur = localStorage.getItem("rb-theme") || "midnight"; } catch (e) {}
+  apply(cur, false);
+  var btn = document.getElementById("themebtn");
+  if (!btn) return;
+  var pop = null;
+  function closePop() {
+    if (pop) { pop.remove(); pop = null; }
+    document.removeEventListener("pointerdown", outClick, true);
+    document.removeEventListener("keydown", escKey, true);
+  }
+  function outClick(e) { if (!e.target.closest(".theme-pop") && !e.target.closest("#themebtn")) closePop(); }
+  function escKey(e) { if (e.key === "Escape") closePop(); }
+  function pick(t) {
+    cur = t; apply(t, true);
+    try { localStorage.setItem("rb-theme", t); } catch (e) {}
+    closePop();
+  }
+  btn.onclick = function () {
+    if (pop) return closePop();
+    pop = document.createElement("div");
+    pop.className = "theme-pop";
+    var grid = document.createElement("div");
+    grid.className = "tgrid";
+    T.forEach(function (x) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tcard" + (x[0] === cur ? " on" : "");
+      b.title = x[1]; b.setAttribute("aria-label", x[1]);
+      var pv = document.createElement("span");
+      pv.className = "tprev";
+      pv.style.setProperty("--p1", x[2]); pv.style.setProperty("--p2", x[3]); pv.style.setProperty("--p3", x[4]);
+      var nm = document.createElement("span");
+      nm.className = "tname"; nm.textContent = x[1];
+      b.appendChild(pv); b.appendChild(nm);
+      b.onclick = function () { pick(x[0]); };
+      grid.appendChild(b);
+    });
+    var auto = document.createElement("div");
+    auto.className = "tauto";
+    var ab = document.createElement("button");
+    ab.type = "button"; ab.textContent = "🌓"; ab.title = "خودکار"; ab.className = cur === "auto" ? "on" : "";
+    ab.onclick = function () { pick("auto"); };
+    var at = document.createElement("span");
+    at.textContent = "خودکار — هماهنگ با روشن/تاریکِ سیستم";
+    auto.appendChild(ab); auto.appendChild(at);
+    pop.appendChild(grid); pop.appendChild(auto);
+    document.body.appendChild(pop);
+    document.addEventListener("pointerdown", outClick, true);
+    document.addEventListener("keydown", escKey, true);
+  };
+  if (dark && dark.addEventListener) dark.addEventListener("change", function () { if (cur === "auto") apply("auto", true); });
+})();
 </script>
+
 </body>
 </html>

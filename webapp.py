@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import json
 import re
 import secrets
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -592,6 +594,7 @@ class SalesReq(BaseModel):
     ignore_service_names: str = Field(default="", max_length=200)
     single_prices: list[PlanReq] = Field(max_length=50)
     attach_extra_mode: str = Field(default="skip", pattern="^(skip|count)$")
+    target_monthly: int | None = Field(default=None, ge=0, le=10**12)      # هدف فروش ماه (تومان؛ خالی = بدون تغییر)
 
 
 @app.get("/api/sales/settings", dependencies=[Depends(guard)])
@@ -603,6 +606,7 @@ async def sales_settings_get():
             "hamkari_service_names": ", ".join(sc.get("hamkari_service_names", [])),
             "ignore_service_names": ", ".join(sc.get("ignore_service_names", [])),
             "fallback_rate": round(sales.fallback_rate(sc)), "attach_extra_mode": sc.get("attach_extra_mode", "skip"),
+            "target_monthly": int(sc.get("target_monthly") or 0),
             "single_prices": sorted(sc["single_prices"], key=lambda x: (x["months"], x["gb"]))}
 
 
@@ -623,6 +627,8 @@ async def sales_settings_save(r: SalesReq):
                           hamkari_service_names=names or ["hamkari"],
                           ignore_service_names=[n.strip().lower() for n in r.ignore_service_names.split(",") if n.strip()],
                           single_prices=plans, attach_extra_mode=r.attach_extra_mode)
+        if r.target_monthly is not None:
+            c["sales"]["target_monthly"] = int(r.target_monthly)
     update_config(mut)
     _aud("تغییر قیمت‌ها و تنظیمات فروش", "", f"قیمت هر گیگ همکاری: {r.hamkari_per_gb:,}؛ خرید هر ترابایت: {r.buy_per_tb:,}؛ تعداد پلن تکی: {len(plans)}؛ پیوست/پلن بعدی خارج از لیست: {'حساب نمی‌شود' if r.attach_extra_mode == 'skip' else 'به‌نرخ گیگی'}", "sys")
     return {"ok": True}
@@ -1831,6 +1837,7 @@ def _slim(u: dict, api, pend: dict | None = None) -> dict:
         "panel_name": getattr(api, "name", "") or (get_panel(cfg, str(getattr(api, "pid", ""))) or {}).get("name", ""),
         "service_id": u.get("service_id"), "note": u.get("note") or "",
         "rep_note": cfg.get("rep_notes", {}).get(str(getattr(api, "pid", "")), {}).get(username, ""),
+        "labels": C.user_labels_of(cfg, str(getattr(api, "pid", "")), username),
         "created_by_rep": rep_owner_label, "rep_id": rid or "",
         "next_plans": C.next_plans_view(u),
         "np_raw": json.dumps(C._raw_plans(u), ensure_ascii=False)[:1500] if C._raw_plans(u) else "",
@@ -1949,10 +1956,7 @@ async def _search_panel_smart(ap: RebeccaClient, cfg: dict, q_raw: str, q_norm: 
     return out
 
 
-@app.get("/api/users", dependencies=[Depends(guard)])
-async def users(search: str = "", status: str = "", scope: str = Query("panel", pattern="^(panel|global)$"),
-                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
-                api: RebeccaClient = Depends(P)):
+async def _users_core(search: str, status: str, scope: str, offset: int, limit: int, api) -> dict:
     q_raw = search.strip()
     cfg = C.load_config_ro()
 
@@ -2020,6 +2024,208 @@ async def users(search: str = "", status: str = "", scope: str = Query("panel", 
         "total": len(fallback_items),
         "auto_global": bool(fallback_items),
     }
+
+
+async def _users_by_label(api, label: str, search: str, status: str, offset: int, limit: int) -> dict:
+    """کاربران یک برچسب: نام‌ها از نگاشت محلیِ برچسب‌ها می‌آید و جزئیاتشان از پنل خوانده می‌شود."""
+    cfg = load_config()
+    lm = (cfg.get("user_labels") or {}).get(str(getattr(api, "pid", "")), {}) or {}
+    names = [u for u, ls in lm.items() if label in (ls or [])]
+    if not names:
+        return {"users": [], "total": 0, "label_filter": label}
+    sem = asyncio.Semaphore(6)
+
+    async def one(u):
+        async with sem:
+            try:
+                raw = await api.request("GET", api.upath(u))
+                return _slim(raw, api)
+            except Exception:  # noqa: BLE001
+                return None
+
+    items = [x for x in await asyncio.gather(*(one(u) for u in names)) if x]
+    q = search.strip().translate(_FA_DIGITS).lower().lstrip("@")
+    if q:
+        items = [x for x in items
+                 if q in (x.get("username") or "").lower()
+                 or q in (x.get("note") or "").lower()
+                 or q in (x.get("rep_note") or "").lower()
+                 or q in " ".join(x.get("labels") or []).lower()]
+    if status:
+        if status == "unlimited":
+            items = [x for x in items if not x.get("limit")
+                     and (x.get("unlimited_days") or (x.get("status") == "on_hold" and not x.get("days_left")))]
+        else:
+            items = [x for x in items if x.get("status") == status]
+    items.sort(key=lambda x: C._natkey(x.get("username") or ""), reverse=True)
+    page = items[offset:offset + limit] if limit else items
+    return {"users": page, "total": len(items), "label_filter": label}
+
+
+@app.get("/api/users", dependencies=[Depends(guard)])
+async def users(search: str = "", status: str = "", scope: str = Query("panel", pattern="^(panel|global)$"),
+                offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
+                label: str = Query("", max_length=64),
+                api: RebeccaClient = Depends(P)):
+    """لیست کاربران. با label= فقط کاربرانِ همان برچسب برمی‌گردند (نام‌ها از نگاشت محلی)."""
+    if label.strip():
+        return await _users_by_label(api, label.strip(), search, status, offset, limit)
+    return await _users_core(search, status, scope, offset, limit, api)
+
+
+@app.get("/api/labels", dependencies=[Depends(guard)])
+async def labels_list(panel: str = Query("", max_length=20)):
+    """فهرست برچسب‌های یکتا و تعداد کاربران هرکدام."""
+    cfg = load_config()
+    pid = str(panel or "").strip()
+    return {"labels": C.all_labels(cfg, pid if pid else None)}
+
+
+class LabelsReq(BaseModel):
+    labels: list[str] = Field(default_factory=list, max_length=10)
+    mode: str = Field(default="set", pattern="^(set|add|remove)$")
+
+
+@app.post("/api/user/{uname}/labels", dependencies=[Depends(guard)])
+async def user_labels_set(uname: str, r: LabelsReq, api: RebeccaClient = Depends(P)):
+    """برچسب‌های کاربر: mode=set (جایگزینی) | add (افزودن) | remove (حذف)."""
+    pid = str(getattr(api, "pid", ""))
+    if r.mode == "add":
+        out = C.add_user_labels(pid, uname, r.labels, remove=False)
+    elif r.mode == "remove":
+        out = C.add_user_labels(pid, uname, r.labels, remove=True)
+    else:
+        out = C.set_user_labels(pid, uname, r.labels)
+    _aud("برچسب کاربر", uname, "، ".join(out) if out else "بدون برچسب", "user")
+    return {"ok": True, "labels": out}
+
+
+EXPORT_MAX = 5000          # سقف تعداد ردیف در خروجی CSV
+
+_STATUS_FA = {"active": "فعال", "on_hold": "خام (در انتظار اتصال)", "expired": "منقضی",
+              "limited": "حجم تمام", "disabled": "غیرفعال"}
+
+
+def _csv_response(rows: list[list], header: list[str], filename: str) -> Response:
+    """ساخت فایل CSV با BOM تا Excel متن فارسی را درست باز کند."""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(header)
+    w.writerows(rows)
+    body = "\ufeff" + buf.getvalue()
+    return Response(content=body.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+async def _collect_users(search: str, status: str, label: str, scope: str, api) -> list[dict]:
+    """جمع‌آوری کاربران برای خروجی CSV (همان فیلترهای لیست کاربران)."""
+    if label.strip():
+        r = await _users_by_label(api, label.strip(), search, status, 0, EXPORT_MAX)
+        return (r.get("users") or [])[:EXPORT_MAX]
+    if status == "unlimited":                       # یک‌بار کل پنل اسکن و فیلتر می‌شود
+        r = await _users_core("", status, scope, 0, EXPORT_MAX, api)
+        return (r.get("users") or [])[:EXPORT_MAX]
+    if search.strip():
+        r = await _users_core(search, status, scope, 0, min(EXPORT_MAX, 1000), api)
+        return (r.get("users") or [])[:EXPORT_MAX]
+    out: list[dict] = []
+    off = 0
+    while len(out) < EXPORT_MAX:
+        r = await _users_core("", status, scope, off, 100, api)
+        batch = r.get("users") or []
+        if not batch:
+            break
+        out.extend(batch)
+        total = int(r.get("total") or 0)
+        off += len(batch)
+        if off >= total or len(out) >= EXPORT_MAX:
+            break
+    return out[:EXPORT_MAX]
+
+
+@app.get("/api/users/export.csv", dependencies=[Depends(guard)])
+async def users_export(search: str = "", status: str = "", label: str = Query("", max_length=64),
+                        scope: str = Query("panel", pattern="^(panel|global)$"),
+                        api: RebeccaClient = Depends(P)):
+    """خروجی CSV لیست کاربران (همان فیلترهایی که در تب «کاربران» فعال است)."""
+    items = await _collect_users(search, status, label, scope, api)
+    svc: dict = {}
+    try:
+        svc = {int(s["id"]): s.get("name") or "" for s in await api.list_services()}
+    except Exception:  # noqa: BLE001
+        svc = {}
+    header = ["نام کاربری", "وضعیت", "سرویس", "مصرف (گیگ)", "سقف (گیگ)", "روز باقی‌مانده",
+              "انقضا", "یادداشت پنل", "یادداشت نماینده", "سازنده", "برچسب‌ها", "لینک ساب"]
+    rows = []
+    for u in items:
+        rows.append([
+            u.get("username") or "", _STATUS_FA.get(u.get("status"), u.get("status") or ""),
+            svc.get(int(u.get("service_id") or 0), "") if u.get("service_id") else "",
+            round((u.get("used") or 0) / C.GB, 2), round((u.get("limit") or 0) / C.GB, 2),
+            u.get("days_left") if u.get("unlimited_days") is not True else "نامحدود",
+            u.get("expire_text") or "", u.get("note") or "", u.get("rep_note") or "",
+            u.get("created_by_rep") or "", "، ".join(u.get("labels") or []), u.get("sub") or "",
+        ])
+    name = f"users-{sales.tehran_day()}.csv"
+    _aud("خروجی CSV کاربران", name, f"{len(rows)} کاربر", "sys")
+    return _csv_response(rows, header, name)
+
+
+@app.get("/api/report/export.csv", dependencies=[Depends(guard)])
+async def report_export(day: str = "today", date_from: str = Query("", alias="from", max_length=10),
+                        date_to: str = Query("", alias="to", max_length=10)):
+    """خروجی CSV فروش‌های بازه (همان داده‌های قابل ویرایشِ گزارش)."""
+    d1, d2 = _rep_range(day, date_from, date_to)
+    events = await asyncio.to_thread(sales.events_list, d1, d2, 5000)
+    header = ["تاریخ", "ساعت", "کاربر", "نوع", "حجم (گیگ)", "مدت (ماه)", "مبلغ (تومان)", "سرویس", "وضعیت"]
+    rows = [[e.get("day") or "", e.get("time") or "", e.get("username") or "", e.get("kind_fa") or "",
+             e.get("gb") or 0, e.get("months") or 0, e.get("price") or 0, e.get("service") or "",
+             "حذف‌شده" if e.get("hidden") else ("ویرایش‌شده" if e.get("edited") else "—")] for e in events]
+    name = f"sales-{d1}-{d2}.csv"
+    _aud("خروجی CSV گزارش فروش", name, f"{len(rows)} فروش", "sys")
+    return _csv_response(rows, header, name)
+
+
+class TargetReq(BaseModel):
+    target: int = Field(ge=0, le=10**12)
+
+
+@app.get("/api/sales/target", dependencies=[Depends(guard)])
+async def sales_target_get():
+    """هدف فروش ماه و پیشرفت آن نسبت به فروش ماه شمسیِ جاری."""
+    cfg = C.load_config_ro()
+    target = int(cfg["sales"].get("target_monthly") or 0)
+    income, no_db = 0, False
+    try:
+        s = await asyncio.to_thread(sales.summary, "month")
+        income = int(s.get("income") or 0)
+    except Exception:  # noqa: BLE001 — دیتابیس وصل نیست؛ هدف و تقویم ماه همچنان نمایش داده می‌شود
+        no_db = True
+    month = sales.jmonths(1)[0]
+    today = sales.tehran_day()
+    days_total = (date.fromisoformat(month["to"]) - date.fromisoformat(month["from"])).days + 1
+    days_passed = (date.fromisoformat(today) - date.fromisoformat(month["from"])).days + 1
+    days_left = max(0, days_total - days_passed)
+    remaining = max(0, target - income)
+    return {
+        "target": target, "income": income, "remaining": remaining,
+        "pct": round(income * 100 / target, 1) if target else 0,
+        "month_label": month["label"], "month_from": month["from"], "month_to": month["to"],
+        "days_total": days_total, "days_passed": min(days_passed, days_total), "days_left": days_left,
+        "pace_pct": round(days_passed * 100 / days_total, 1) if days_total else 0,
+        "daily_needed": int(remaining / days_left) if days_left else remaining,
+        "no_db": no_db,
+    }
+
+
+@app.post("/api/sales/target", dependencies=[Depends(guard)])
+async def sales_target_set(r: TargetReq):
+    """تعیین هدف فروش ماه (تومان). صفر یعنی هدفی تعیین نشده."""
+    def mut(c):
+        c["sales"]["target_monthly"] = int(r.target)
+    update_config(mut)
+    _aud("تعیین هدف فروش ماه", f"{r.target:,} تومان", "هدف ماهانه", "sys")
+    return {"ok": True, "target": int(r.target)}
 
 
 class EditReq(BaseModel):
