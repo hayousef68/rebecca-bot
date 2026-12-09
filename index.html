@@ -2492,7 +2492,7 @@ async function copy(text) {
 }
 const mv = el => +String(el.value).replace(/[\u06F0-\u06F9\u0660-\u0669]/g, d => d.charCodeAt(0) & 15).replace(/[^\d]/g, '') || 0;      // مقدار عددیِ ورودی مبلغ (کامای سه‌رقمی حذف می‌شود)
 const moneyIn = (v, ph, extra = {}) => { const el = h('input', { type: 'text', inputmode: 'numeric', dir: 'ltr', autocomplete: 'off', placeholder: ph || 'مبلغ (تومان)', ...extra });
-  const fmt = () => { const n = mv(el); el.value = n ? n.toLocaleString('en-US') : ''; };
+  const fmt = () => { const n = mv(el); el.value = n ? n.toLocaleString('en-US') : (/[0\u06F0\u0660]/.test(el.value) ? '0' : ''); };      // «۰» تایپ‌شده پاک نشود (برای صفر کردن بدهی)
   el.addEventListener('input', fmt); if (v) { el.value = v; fmt(); } return el; };                                                              // نمایش 1,000,000 هنگام تایپ
 const toman = n => (+n || 0).toLocaleString('en-US') + ' تومان';
 const gb = b => !b ? 'نامحدود' : '\u2066' + (b / 1073741824).toFixed(2) + ' GB\u2069';
@@ -5359,7 +5359,8 @@ async function vSet() {
             act('✖ رد', 'bad', async () => { await api(`/reps/${r.id}/debt-payment`, 'POST', { approve: false }); await done('اعلام واریز رد شد'); }))) : null,
         h('div', { class: 'attach', style: 'grid-template-columns:1fr' }, dAmt),
         h('div', { class: 'btns' },
-          act('💾 ثبت مبلغ بدهی', 'pri', async () => { if (dAmt.value.trim() === '') throw new Error('مبلغ بدهی را وارد کنید (برای صفر کردن ۰ بزنید).'); await api(`/reps/${r.id}/debt`, 'POST', { amount: mv(dAmt) }); await done('بدهی ثبت شد'); }),
+          act('✅ تسویه کامل (بدهی = ۰)', 'pri', async () => { if (!await uiConfirm(`بدهی «${r.name}» کاملاً تسویه و صفر شود؟`, { title: '✅ تسویه کامل', okText: 'تسویه شود' })) return; await api(`/reps/${r.id}/debt`, 'POST', { amount: 0 }); await done('بدهی تسویه شد (۰ تومان)'); }),
+          act('💾 ثبت مبلغ بدهی', '', async () => { if (dAmt.value.trim() === '') throw new Error('مبلغ بدهی را وارد کنید (برای صفر کردن ۰ بزنید).'); await api(`/reps/${r.id}/debt`, 'POST', { amount: mv(dAmt) }); await done('بدهی ثبت شد'); }),
           act('➕ افزودن به بدهی', '', async () => { const v = mv(dAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); await api(`/reps/${r.id}/debt`, 'POST', { delta: v }); await done('به بدهی اضافه شد'); }),
           act('➖ کم کردن (پرداخت)', '', async () => { const v = mv(dAmt); if (!(v > 0)) throw new Error('مبلغ را وارد کنید.'); await api(`/reps/${r.id}/debt`, 'POST', { delta: -v }); await done('از بدهی کم شد'); })),
         h('div', { class: 'btns', style: 'margin-top:0' }, act(r.debt_on ? '⚪ غیرفعال کردن بدهی' : '✅ فعال‌سازی بدهی', r.debt_on ? '' : 'pri', async () => { await api(`/reps/${r.id}/debt`, 'POST', { enabled: !r.debt_on }); await done(r.debt_on ? 'بدهی غیرفعال شد' : 'بدهی فعال شد'); })),
