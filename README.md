@@ -77,11 +77,10 @@ bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/in
 rebecca-bot update
 ```
 
-تنظیمات (`config.json`) حفظ می‌شود. اگر پورت عوض شد:
+آپدیت و نصب، **کل پروژه را یک‌جا از گیت‌هاب** دریافت می‌کند (همه‌ی فایل‌ها، نه فقط چند فایل)، کتابخانه‌ها را به‌روز می‌کند و سرویس‌ها را ریستارت می‌کند. تنظیمات (`config.json`) حفظ می‌شود.
+برای مخزن یا شاخه‌ی دیگر: `REPO=user/repo BRANCH=dev rebecca-bot update`
 
-```bash
-systemctl restart rebecca-webapp rebecca-bot
-```
+پورت وب‌پنل از **وب‌پنل > تنظیمات > 🔌 پورت وب‌پنل** قابل تغییر است (یا `rebecca-bot port 9000`).
 
 ### حذف
 
@@ -107,6 +106,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/in
 | `rebecca-bot info` | آدرس و پورت وب‌پنل |
 | `rebecca-bot passwd` | ساخت رمز جدید برای وب‌پنل |
 | `rebecca-bot unlock --rep نام_نماینده` | باز کردن قفل حساب نماینده |
+| `rebecca-bot port [شماره]` | نمایش یا تغییر پورت وب‌پنل (با ریستارت) |
 | `rebecca-bot ssl status` | وضعیت SSL وب‌پنل |
 | `rebecca-bot ssl off` | خاموش کردن SSL (وب‌پنل روی http بالا می‌آید) |
 | `rebecca-bot twofa off` | خاموش کردن اضطراری ورود دومرحله‌ای |
@@ -229,7 +229,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/in
 | 👤 نماینده‌ها | مدیریت کامل نماینده‌ها |
 | 💰 قیمت‌ها و فروش | قیمت همکاری، لیست قیمت تکی، هزینه |
 | 💾 بکاپ و بازیابی | تنظیم و بازیابی بکاپ |
-| 🔒 SSL و پورت | گواهی، دامنه، پورت وب‌پنل |
+| 🔒 SSL | گواهی و دامنه |
+| 🔌 پورت وب‌پنل | تغییر پورت از تنظیمات |
 | 🔑 رمز وب‌پنل | تغییر رمز |
 
 ---
@@ -478,6 +479,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/in
 - ☁️ بکاپ آنلاین (Live) به یک چت یا ربات جدا، بدون پیام تکراری
 - دکمه ارسال فوری بکاپ، پیش‌نمایش بازیابی و بازیابی از فایل
 - اعتبارسنجی بکاپ و هشدار در صورت شکست ارسال
+- سقف حجم فایل بکاپ برای بازیابی/تست در وب‌پنل: **۵۰ مگابایت** (برابر سقف آپلود تلگرام)
 
 بکاپ شامل تنظیمات، نماینده‌ها، کیف پول‌ها و لاگ Audit است.
 

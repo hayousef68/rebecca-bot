@@ -5125,6 +5125,28 @@ async function vSet() {
       h('div', { class: 'btns' }, saveSsl),
       h('p', { class: 'hint' }, 'پنل ربکا باید روی همین سرور باشد تا فایل‌های گواهی‌اش خوانده شود. بعد از تمدید گواهی، وب‌پنل خودش ریستارت می‌شود. اگر بعد از تغییر به آدرس نرسیدید، روی سرور بزنید: rebecca-bot ssl off'));
   } catch (e) { sslCard = h('div', { class: 'card' }, h('h2', {}, '🔒 SSL و پورت وب‌پنل'), h('p', { class: 'err' }, e.message)); }
+  // پورت وب‌پنل (جدا از SSL)
+  let portCard, portSub = '—';
+  {
+    const cur = c.web_port || 8686; portSub = 'پورت فعلی: ' + cur;
+    const pin = h('input', { type: 'number', min: 1, max: 65535, value: cur, dir: 'ltr' });
+    const savePort = h('button', { class: 'btn pri', type: 'button' }, 'ذخیره و ریستارت');
+    savePort.onclick = () => run(savePort, async () => {
+      const v = Math.trunc(+pin.value);
+      if (!(v >= 1 && v <= 65535)) throw new Error('پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد.');
+      if (v === cur) { toast('این همان پورت فعلی است'); return; }
+      if (!await uiConfirm(`پورت وب‌پنل از ${cur} به ${v} تغییر می‌کند و وب‌پنل ریستارت می‌شود. حتماً پورت جدید را در فایروال سرور باز کنید. ادامه؟`, { title: '🔌 تغییر پورت وب‌پنل', okText: 'تغییر و ریستارت' })) return;
+      const r = await api('/port', 'POST', { port: v });
+      if (!r.restart) { toast('تغییری لازم نبود'); return; }
+      toast('✅ ذخیره شد؛ در حال ریستارت… به آدرس جدید می‌روید');
+      for (let n = 0; n < 20; n++) { await new Promise(x => setTimeout(x, 1500)); try { await fetch(r.url + '/login', { mode: 'no-cors', cache: 'no-store' }); break; } catch {} }
+      location.href = r.url;
+    });
+    portCard = h('div', { class: 'card' }, h('h2', {}, '🔌 پورت وب‌پنل'),
+      h('p', { class: 'hint', style: 'margin:0 0 6px' }, 'پورتی که وب‌پنل روی آن اجرا می‌شود. تنظیمات SSL و دامنه دست نمی‌خورند.'),
+      field('پورت وب‌پنل', pin), h('div', { class: 'btns' }, savePort),
+      h('p', { class: 'hint' }, 'بعد از تغییر پورت، آن را در فایروال باز کنید (مثلاً: ufw allow PORT/tcp). اگر به آدرس جدید نرسیدید، روی سرور بزنید: rebecca-bot port 8686'));
+  }
   // بکاپ و بازیابی
   const autoB = h('input', { type: 'checkbox', id: 'autob', checked: c.backup_enabled });
   const IV = [[5, 'هر ۵ دقیقه'], [15, 'هر ۱۵ دقیقه'], [30, 'هر ۳۰ دقیقه'], [60, 'هر ۱ ساعت'], [120, 'هر ۲ ساعت'], [360, 'هر ۶ ساعت'], [720, 'هر ۱۲ ساعت'], [1440, 'روزانه (ساعت ۱۲:۰۰)']];
@@ -5172,7 +5194,7 @@ async function vSet() {
   const vfB = h('button', { class: 'btn', type: 'button' }, '🧪 تست فایل بکاپ (بدون بازیابی)');
   vfB.onclick = () => run(vfB, async () => {
     const f = fileI.files[0]; if (!f) throw new Error('ابتدا فایل بکاپ را انتخاب کنید.');
-    if (f.size > 2e6) throw new Error('حجم فایل زیاد است.');
+    if (f.size > 50 * 1024 * 1024) throw new Error('حجم فایل بکاپ بیشتر از ۵۰ مگابایت است.');
     const r = await api('/backup/verify', 'POST', { content: await f.text(), password: rsPw.value });
     await uiAlert(`✅ بکاپ سالم است${r.encrypted ? ' (رمزنگاری‌شده؛ رمز درست بود)' : ''}\n${r.panels} پنل · ${r.reps} نماینده · ${r.rep_users} کاربر تخصیص‌یافته\nمجموع موجودی نماینده‌ها: ${toman(r.balance)}\n🛒 فروشگاه: ${r.shop.customers} مشتری · ${r.shop.services} سرویس · ${r.shop.orders} سفارش · موجودی مشتری‌ها ${toman(r.shop.balance)}${r.full ? `\nلاگ فروش: ${r.attach_log} رکورد` : ''}${r.old_format ? '\n⚠️ فرمت قدیمی (بدون نماینده‌ها)' : ''}\n\nچیزی تغییر نکرد.`, '🧪 نتیجه‌ی تست فایل بکاپ');
   });
@@ -5185,7 +5207,7 @@ async function vSet() {
   const rsB = h('button', { class: 'btn bad', type: 'button' }, '♻️ بازیابی از فایل');
   rsB.onclick = () => run(rsB, async () => {
     const f = fileI.files[0]; if (!f) throw new Error('ابتدا فایل بکاپ را انتخاب کنید.');
-    if (f.size > 2e6) throw new Error('حجم فایل زیاد است.');
+    if (f.size > 50 * 1024 * 1024) throw new Error('حجم فایل بکاپ بیشتر از ۵۰ مگابایت است.');
     const content = await f.text();
     const pv = await api('/backup/restore/preview', 'POST', { content, password: rsPw.value });
     let mode = 'keep', confirmWallet = false;
@@ -5429,6 +5451,7 @@ async function vSet() {
     drawer('security', '🛡', 'امنیت ورود', c.totp ? 'ورود دومرحله‌ای روشن' : '⚠️ ورود دومرحله‌ای خاموش', strip(securityCard)),
     drawer('pw', '🔑', 'رمز وب‌پنل', `کاربر: ${c.web_user}`, strip(h('div', { class: 'card' }, h('h2', {}, `رمز وب‌پنل (کاربر: ${c.web_user})`), field('رمز فعلی (برای تأیید هویت)', curPw), field('رمز جدید', wp), h('div', { class: 'btns' }, saveW)))),
     drawer('ssl', '🔒', 'SSL و پورت وب‌پنل', sslSub, strip(sslCard)),
+    drawer('port', '🔌', 'پورت وب‌پنل', portSub, strip(portCard)),
     h('div', { class: 'grp' }, '📋 پایش و نگهداری'),
     drawer('health', '🩺', 'سلامت سیستم', 'اتصال‌ها · بکاپ · دیسک', strip(healthCard)),
     drawer('alerts', '🔔', 'اعلان‌های هوشمند', '۴ هشدار قابل تنظیم', strip(alertsCard)),

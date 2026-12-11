@@ -2902,6 +2902,8 @@ def _cli(argv):
     w.add_argument("--password", default="")
     s_ = sp.add_parser("ssl")
     s_.add_argument("action", choices=["off", "status"])
+    po = sp.add_parser("port")
+    po.add_argument("number", nargs="?", type=int, default=0)
     t_ = sp.add_parser("twofa")
     t_.add_argument("action", choices=["off", "status"])
     a = p.parse_args(argv)
@@ -2916,6 +2918,14 @@ def _cli(argv):
         else:
             ss = cfg["ssl"]
             print(f"SSL={'on' if ss['enabled'] else 'off'}\nCERT={ss['cert']}\nKEY={ss['key']}\nERROR={ss['error']}")
+        return
+    if a.cmd == "port":
+        if a.number:
+            if not 1 <= a.number <= 65535:
+                sys.exit("پورت باید بین 1 تا 65535 باشد.")
+            cfg["web_port"] = a.number
+            save_config(cfg)
+        print(f"WEB_PORT={cfg['web_port']}")
         return
     if a.cmd == "twofa":                      # بازیابی اضطراری (گم‌شدن گوشی و کدهای بازیابی)؛ فقط با دسترسی root به سرور
         if a.action == "off":

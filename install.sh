@@ -3,14 +3,18 @@
 #
 #   نصب:      bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/install.sh)
 #   حذف:      bash <(curl -Ls https://raw.githubusercontent.com/hayousef68/rebecca-bot/main/install.sh) uninstall -y
-#   بعد از نصب دستور  rebecca-bot  در دسترس است:  rebecca-bot {update|restart|status|logs|passwd|unlock|info|ssl|uninstall}
+#   بعد از نصب دستور  rebecca-bot  در دسترس است:  rebecca-bot {update|restart|status|logs|passwd|unlock|info|ssl|port|uninstall}
 #
 # نصب بدون سؤال:  BOT_TOKEN=123:ABC ADMIN_ID=111,222 WEB_USER=admin WEB_PASSWORD=mypass1234 WEB_PORT=8686 bash <(curl -Ls ...)
 set -euo pipefail
 
-REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/hayousef68/rebecca-bot/main}"
+REPO="${REPO:-hayousef68/rebecca-bot}"                 # گیت‌هاب: کاربر/مخزن
+BRANCH="${BRANCH:-main}"
+REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/$REPO/$BRANCH}"
+REPO_TAR="${REPO_TAR:-https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH}"
 DIR="/opt/rebecca-bot"
-FILES="common.py sales.py shop.py zarinpal.py ops.py tlsutil.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
+# فقط برای حالت پشتیبان (اگر دانلود کل مخزن ممکن نبود): فهرست کامل فایل‌های لازم برای اجرا
+FILES="common.py sales.py shop.py zarinpal.py ops.py tlsutil.py sessions.py rbac.py secheaders.py secretbox.py chainlog.py checker.py doctor.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
 BOT_UNIT="/etc/systemd/system/rebecca-bot.service"
 WEB_UNIT="/etc/systemd/system/rebecca-webapp.service"
 BIN="/usr/local/bin/rebecca-bot"
@@ -44,8 +48,29 @@ install_deps() {
 }
 
 download() {
-  info "دریافت فایل‌ها از گیت‌هاب…"
+  info "دریافت کامل پروژه از گیت‌هاب ($REPO@$BRANCH)…"
   mkdir -p "$DIR"
+  local tmp; tmp=$(mktemp -d)
+  # روش اصلی: کل مخزن یک‌جا (هر فایل جدید در گیت‌هاب خودکار نصب می‌شود)
+  if curl -fsSL --retry 3 --connect-timeout 10 "$REPO_TAR" -o "$tmp/repo.tar.gz" \
+     && tar -xzf "$tmp/repo.tar.gz" -C "$tmp" 2>/dev/null; then
+    local src; src=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -1)
+    if [ -n "$src" ] && [ -f "$src/webapp.py" ] && [ -f "$src/requirements.txt" ]; then
+      local f n=0
+      for f in "$src"/*.py "$src"/*.html "$src"/*.txt "$src"/*.sh; do
+        [ -f "$f" ] || continue
+        case "$(basename "$f")" in test_*|*_test.py|patch_*|requirements-dev.txt) continue;; esac
+        # کپی به فایل موقت و mv (اتمیک)؛ چون install.sh ممکن است همین الان در حال اجراست
+        cp -f "$f" "$DIR/$(basename "$f").tmp" && mv -f "$DIR/$(basename "$f").tmp" "$DIR/$(basename "$f")"; n=$((n+1))
+      done
+      rm -rf "$tmp"
+      chmod +x "$DIR/install.sh"; ln -sf "$DIR/install.sh" "$BIN"
+      ok "$n فایل از گیت‌هاب دریافت و نصب شد."
+      return 0
+    fi
+  fi
+  rm -rf "$tmp"
+  warn "دانلود کل مخزن ممکن نشد؛ دریافت تک‌به‌تک فایل‌ها…"
   local f
   for f in $FILES install.sh; do
     curl -fsSL --retry 3 --connect-timeout 10 "$REPO_RAW/$f?t=$(date +%s)" -o "$DIR/$f.tmp" || die "دانلود $f ناموفق بود."
@@ -186,7 +211,7 @@ show_info() {
   elif [ "${PASS_GIVEN:-0}" = "1" ]; then echo " 🔑 رمز:     (همانی که وارد کردید)"
   else echo " 🔑 رمز:     (قبلاً ساخته شده؛ برای رمز جدید: rebecca-bot passwd)"; fi
   if [ "$scheme" = "http" ]; then echo " 🔒 برای فعال‌سازی SSL: وب‌پنل > تنظیمات > SSL (از گواهی پنل ربکا استفاده می‌شود)"; fi
-  echo " 🛠 دستورها: rebecca-bot {update|restart|status|logs|passwd|unlock|info|ssl|uninstall}"
+  echo " 🛠 دستورها: rebecca-bot {update|restart|status|logs|passwd|unlock|info|ssl|port|uninstall}"
   echo "${C}════════════════════════════════════════════${N}"
 }
 
@@ -255,6 +280,13 @@ do_twofa() {
   esac
 }
 
+do_port() {
+  need_root
+  local out; out=$(cd "$DIR" && "$DIR/venv/bin/python" common.py port "$@") || die "$out"
+  if [ -n "${1:-}" ]; then systemctl restart rebecca-webapp; ok "پورت وب‌پنل تغییر کرد و وب‌پنل ریستارت شد (پورت را در فایروال باز کنید)."; fi
+  echo "$out"
+}
+
 main() {
   local cmd="${1:-install}"; shift || true
   case "$cmd" in
@@ -269,7 +301,8 @@ main() {
     info)      show_info ;;
     ssl)       do_ssl "$@" ;;
     twofa)     do_twofa "$@" ;;       # rebecca-bot twofa off  (بازیابی اضطراری 2FA)
-    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|twofa}"; exit 1 ;;
+    port)      do_port "$@" ;;        # rebecca-bot port [شماره]
+    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|port|twofa}"; exit 1 ;;
   esac
 }
 main "$@"

@@ -2999,6 +2999,16 @@ async def ssl_detect():
     return {"items": items}
 
 
+def _ensure_port_free(port: int) -> None:
+    """اگر پورت روی سرور اشغال باشد خطا می‌دهد (برای پورت فعلیِ خود وب‌پنل صدا زده نشود)."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sk:
+        try:
+            sk.bind(("0.0.0.0", port))
+        except OSError:
+            raise ValueError(f"پورت {port} روی سرور در حال استفاده است؛ پورت دیگری بدهید.")
+
+
 class SslReq(BaseModel):
     enabled: bool
     cert: str = Field(default="", max_length=500)
@@ -3018,12 +3028,7 @@ async def ssl_save(r: SslReq, request: Request):
             raise ValueError(err)
     old = load_config()
     if r.port != old["web_port"]:
-        import socket
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sk:
-            try:
-                sk.bind(("0.0.0.0", r.port))
-            except OSError:
-                raise ValueError(f"پورت {r.port} روی سرور در حال استفاده است؛ پورت دیگری بدهید.")
+        _ensure_port_free(r.port)
     changed = (old["ssl"]["enabled"], old["ssl"]["cert"], old["ssl"]["key"], old["web_port"]) != (r.enabled, cert, key, r.port)
 
     def mut(c):
@@ -3040,6 +3045,31 @@ async def ssl_save(r: SslReq, request: Request):
     return {"ok": True, "restart": changed, "url": url}
 
 
+class PortReq(BaseModel):
+    port: int = Field(ge=1, le=65535)
+
+
+@app.post("/api/port", dependencies=[Depends(guard)])
+async def port_save(r: PortReq, request: Request):
+    """فقط پورت وب‌پنل را عوض می‌کند (SSL و دامنه دست نمی‌خورند)؛ وب‌پنل ریستارت می‌شود و آدرس جدید برگردانده می‌شود."""
+    old = load_config()
+    if r.port == old["web_port"]:
+        return {"ok": True, "restart": False, "port": r.port, "url": ""}
+    _ensure_port_free(r.port)
+
+    def mut(c):
+        c["web_port"] = r.port
+    cfg = update_config(mut)
+    ssl_on = os.environ.get("REBECCA_SSL_ACTIVE") == "1"
+    host = (cfg["ssl"]["domain"] or _panel_domain(cfg)) if ssl_on else ""
+    url = _web_url("https" if ssl_on else request.url.scheme, host or request.url.hostname or "", r.port)
+    _aud("تغییر پورت وب‌پنل", "", f"{old['web_port']} ← {r.port}", "sys")
+    t = asyncio.create_task(_restart_self())
+    _bg.add(t)
+    t.add_done_callback(_bg.discard)
+    return {"ok": True, "restart": True, "port": r.port, "url": url}
+
+
 # ───────────────────────────── بکاپ و بازیابی ─────────────────────────────
 class BackupSettingsReq(BaseModel):
     enabled: bool
@@ -3051,8 +3081,11 @@ class BackupSettingsReq(BaseModel):
     code: str = Field(default="", max_length=64)
 
 
+BACKUP_UPLOAD_MAX = 50 * 1024 * 1024     # ۵۰MB (قبلاً ۲MB)
+
+
 class RestoreReq(BaseModel):
-    content: str = Field(min_length=2, max_length=2_000_000)
+    content: str = Field(min_length=2, max_length=BACKUP_UPLOAD_MAX)      # سقف فایل بکاپ: ۵۰ مگابایت
     wallet_mode: str = Field(default="keep", pattern="^(keep|restore)$")   # keep = موجودی/تراکنش‌های فعلی حفظ شود (امن)؛ restore = همه چیز از بکاپ
     confirm_wallet: bool = False
     code: str = Field(default="", max_length=64)
