@@ -1154,32 +1154,39 @@ def _session_key() -> bytes | None:
     return f"{w['secret']}|{w['hash']}".encode()
 
 
-def make_session(user: str, long: bool = False) -> tuple[str, int]:
+def make_session(user: str, long: bool = False, sid: str = "") -> tuple[str, int]:
+    """توکن امضاشده‌ی نشست: user|exp|sid|sig — sid شناسه‌ی نشست سمت سرور است (sessions.json) تا بشود فوری ابطالش کرد."""
     key = _session_key()
     if key is None:
         raise ValueError("رمز وب‌پنل تنظیم نشده است.")
     ttl = SESSION_LONG if long else SESSION_SHORT
     exp = int(time.time()) + ttl
-    body = f"{user}|{exp}"
+    body = f"{user}|{exp}|{sid}"
     import hmac
     sig = hmac.new(key, body.encode(), hashlib.sha256).hexdigest()
     return f"{body}|{sig}", ttl
 
 
-def check_session(token: str) -> str | None:
-    """نام کاربر را برمی‌گرداند اگر نشست معتبر باشد."""
+def parse_session(token: str) -> dict | None:
+    """اگر امضای توکن معتبر و منقضی نشده باشد {"user", "exp", "sid"} برمی‌گرداند (بدون بررسی sessions.json)."""
     import hmac
     try:
-        user, exp, sig = token.rsplit("|", 2)
+        user, exp, sid, sig = str(token).rsplit("|", 3)
         key = _session_key()
         if key is None or int(exp) < time.time():
             return None
-        good = hmac.new(key, f"{user}|{exp}".encode(), hashlib.sha256).hexdigest()
+        good = hmac.new(key, f"{user}|{exp}|{sid}".encode(), hashlib.sha256).hexdigest()
         if hmac.compare_digest(sig, good) and secrets.compare_digest(user.encode(), str(load_config_ro()["web"].get("user", "admin")).encode()):
-            return user
+            return {"user": user, "exp": int(exp), "sid": sid}
     except (ValueError, AttributeError):
         pass
     return None
+
+
+def check_session(token: str) -> str | None:
+    """نام کاربر را برمی‌گرداند اگر نشست معتبر باشد."""
+    s = parse_session(token)
+    return s["user"] if s else None
 
 
 # ───────────────────────────── نمایندگان ─────────────────────────────

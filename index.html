@@ -1756,6 +1756,75 @@ html[data-theme=linen] .hero {
   background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 12%, var(--s1)), var(--s1) 60%);
 }
 
+/* ───────── تم «نئون» (Neon) — تیره، شب‌رنگ با درخشش سرخابی/فیروزه‌ای ───────── */
+html[data-theme=neon] {
+  --bg: #06060d;
+  --s0: #0b0b17;
+  --s1: #101020;
+  --s2: #18182f;
+  --line: #2a2a52;
+  --tx: #f1efff;
+  --mu: #9a97c8;
+  --fg: #ffffff;
+  --ac: #ff2e97;
+  --ac2: #00e5ff;
+  --ac-ink: #07070d;
+  --ok: #2bffb0;
+  --bad: #ff4d6d;
+  --warn: #ffd23f;
+  --info: #4dd8ff;
+  --glass: 0;
+  --shadow: 0 14px 44px -16px rgba(255, 46, 151, .38);
+  --shadow-sm: 0 6px 22px -12px rgba(0, 229, 255, .32);
+  color-scheme: dark;
+}
+html[data-theme=neon] body {
+  background-image:
+    radial-gradient(ellipse 58% 42% at 12% -4%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 70%),
+    radial-gradient(ellipse 52% 40% at 92% 6%, color-mix(in srgb, var(--ac2) 17%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--ac) 4%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 100% 34px;
+}
+html[data-theme=neon] header {
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--ac) 32%, var(--line));
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+}
+html[data-theme=neon] .card,
+html[data-theme=neon] .item,
+html[data-theme=neon] .hero,
+html[data-theme=neon] .m-box {
+  border-color: color-mix(in srgb, var(--ac) 30%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac2) 8%, transparent), 0 14px 42px -20px color-mix(in srgb, var(--ac) 60%, transparent);
+}
+html[data-theme=neon] .card:hover,
+html[data-theme=neon] .item:hover {
+  border-color: color-mix(in srgb, var(--ac2) 55%, var(--line));
+}
+html[data-theme=neon] .btn.pri {
+  background: linear-gradient(135deg, var(--ac), var(--ac2));
+  color: #07070d;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ac) 45%, transparent), 0 0 40px -10px color-mix(in srgb, var(--ac2) 60%, transparent);
+}
+html[data-theme=neon] .btn.pri:hover { filter: brightness(1.08); }
+html[data-theme=neon] .card h2::before,
+html[data-theme=neon] .sec h2::before {
+  background: linear-gradient(180deg, var(--ac), var(--ac2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ac) 70%, transparent);
+}
+html[data-theme=neon] nav button.on { color: var(--ac2); }
+html[data-theme=neon] nav button.on svg { color: var(--ac); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ac) 75%, transparent)); }
+html[data-theme=neon] nav button.on::after { background: linear-gradient(180deg, var(--ac), var(--ac2)); box-shadow: 0 0 8px var(--ac); }
+html[data-theme=neon] html.desk nav button.on,
+html[data-theme=neon] nav.desk button.on { color: var(--tx); }
+html[data-theme=neon] html.desk nav button.on::before { background: var(--ac); box-shadow: 0 0 10px var(--ac); }
+html[data-theme=neon] .hero {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 22%, transparent), color-mix(in srgb, var(--ac2) 12%, transparent) 60%, transparent);
+}
+html[data-theme=neon] ::selection { background: color-mix(in srgb, var(--ac) 55%, transparent); color: #fff; }
+html[data-theme=neon] .theme-card.on { box-shadow: 0 0 0 2px var(--ac2), 0 0 14px color-mix(in srgb, var(--ac) 60%, transparent); }
+
 /* ───────── اثر موج (Ripple) روی دکمه‌ها و چیپ‌ها ───────── */
 .btn, .chip, .pill, .qact, nav button, .seg button, .theme-card {
   position: relative;
@@ -2149,6 +2218,7 @@ function openCmdPalette() {
     { ic: '💰', title: 'تنظیمات ← قیمت‌ها و لیست فروش', sub: 'تنظیمات', run: () => { S.setOpen = 'price'; go('set'); } },
     { ic: '💾', title: 'تنظیمات ← بکاپ و بازیابی', sub: 'تنظیمات', run: () => { S.setOpen = 'backup'; go('set'); } },
     { ic: '🛡', title: 'تنظیمات ← امنیت ورود و 2FA', sub: 'تنظیمات', run: () => { S.setOpen = 'security'; go('set'); } },
+    { ic: '💻', title: 'تنظیمات ← دستگاه‌های واردشده (نشست‌های فعال)', sub: 'تنظیمات', run: () => { S.setOpen = 'sessions'; go('set'); } },
     { ic: '🩺', title: 'تنظیمات ← سلامت سیستم', sub: 'تنظیمات', run: () => { S.setOpen = 'health'; go('set'); } },
     { ic: '🧾', title: 'تنظیمات ← لاگ فعالیت (Audit)', sub: 'تنظیمات', run: () => { S.setOpen = 'audit'; go('set'); } },
     { ic: '🔒', title: 'تنظیمات ← SSL و پورت وب‌پنل', sub: 'تنظیمات', run: () => { S.setOpen = 'ssl'; go('set'); } },
@@ -5034,7 +5104,55 @@ async function vSet() {
     secBox.replaceChildren(...parts.filter(Boolean));
   };
   secLoad().catch(e => secBox.replaceChildren(h('p', { class: 'hint' }, e.message)));
-  const securityCard = h('div', { class: 'card' }, h('h2', {}, '🛡 امنیت ورود'), secBox);
+
+  // ───── نمره‌ی امنیت (خودارزیابی): همان چیزهایی که یک مهاجم اول از همه چک می‌کند
+  const postureBox = h('div', {});
+  const postureLoad = async () => {
+    try {
+      const p = await api('/security/posture');
+      const col = p.score >= 75 ? 'var(--ok)' : p.score >= 50 ? 'var(--warn)' : 'var(--bad)';
+      const ring = h('div', { style: 'display:flex;align-items:center;gap:14px;margin:6px 0 10px;flex-wrap:wrap' },
+        h('div', { style: `flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:21px;color:${col};border:3px solid ${col};background:color-mix(in srgb, ${col} 12%, transparent)` }, String(p.score)),
+        h('div', { style: 'flex:1;min-width:180px' },
+          h('b', { style: 'font-size:var(--fs-lg)' }, `نمره‌ی امنیت: ${p.score} از ۱۰۰ — ${p.grade_fa}`),
+          h('div', { class: 'hint' }, `${p.passed} از ${p.total} مورد رعایت شده · ${p.sessions} دستگاه وارد شده`)));
+      const rows = p.checks.map(c => h('div', { class: 'au' },
+        h('i', { class: 'au-ic', style: `color:${c.ok ? 'var(--ok)' : 'var(--warn)'}` }, c.ok ? '✅' : '⚠️'),
+        h('div', { class: 'au-bd' }, h('div', { class: 'au-top' }, h('b', {}, c.title)),
+          c.ok ? null : h('div', { class: 'au-sub' }, h('span', {}, c.hint)))));
+      postureBox.replaceChildren(ring, h('div', {}, ...rows));
+    } catch (e) { postureBox.replaceChildren(); }
+  };
+  postureLoad();
+
+  // ───── دستگاه‌های واردشده (نشست‌های سمت سرور): لیست، ابطال تکی، خروج از بقیه
+  const sessBox = h('div', {});
+  const sessLoad = async () => {
+    const x = await api('/sessions');
+    const items = x.items || [];
+    const fmtT = ts => { try { return new Date(ts * 1000).toLocaleString('fa-IR'); } catch { return ''; } };
+    const uaShort = u => { u = String(u || ''); const m = u.match(/(Edg|Chrome|Firefox|Safari|Opera|SamsungBrowser)\/[\d.]+/); return m ? m[0].split('/')[0] : (u ? u.slice(0, 26) : 'نامشخص'); };
+    const rows = items.map(s => {
+      const b = s.current ? null : h('button', { class: 'btn sm bad', type: 'button', style: 'flex:none' }, 'خروج');
+      if (b) b.onclick = () => run(b, async () => { await api(`/sessions/${encodeURIComponent(s.id)}/revoke`, 'POST', {}); toast('آن دستگاه خارج شد'); await sessLoad(); postureLoad(); });
+      return h('div', { class: 'au' }, h('i', { class: 'au-ic' }, s.current ? '🟢' : '💻'),
+        h('div', { class: 'au-bd' }, h('div', { class: 'au-top' }, h('b', {}, s.current ? 'همین دستگاه (نشست فعلی)' : (s.long ? 'دستگاه — ورود طولانی' : 'دستگاه')),
+          h('span', { dir: 'ltr', style: 'font-size:var(--fs-xs);color:var(--mu)' }, s.ip || '—')),
+          h('div', { class: 'au-sub' }, h('span', {}, `${uaShort(s.ua)} · ورود: ${fmtT(s.created)}`), h('span', {}, `آخرین فعالیت: ${fmtT(s.seen)}`))), b);
+    });
+    const allBtn = h('button', { class: 'btn bad', type: 'button' }, '🚪 خروج از همه‌ی دستگاه‌های دیگر');
+    allBtn.onclick = () => run(allBtn, async () => {
+      if (!await uiConfirm('همه‌ی دستگاه‌های دیگر از حساب خارج می‌شوند؛ فقط همین دستگاه می‌ماند. ادامه؟', { title: 'خروج از دستگاه‌های دیگر', okText: 'خارج کن', danger: true })) return;
+      const r = await api('/sessions/revoke-others', 'POST', {});
+      toast(`${r.revoked} نشست بسته شد`); await sessLoad(); postureLoad();
+    });
+    sessBox.replaceChildren(h('p', { class: 'hint' }, 'هر دستگاه/مرورگری که با حساب شما وارد شده اینجاست. اگر دستگاهی را نمی‌شناسید همان‌جا بیرونش کنید تا کوکی‌اش همان لحظه بی‌اعتبار شود.'),
+      ...(items.length ? rows : [h('p', { class: 'hint' }, 'نشست فعالی ثبت نشده.')]),
+      h('div', { class: 'btns' }, allBtn));
+  };
+  sessLoad().catch(e => sessBox.replaceChildren(h('p', { class: 'hint' }, e.message)));
+
+  const securityCard = h('div', { class: 'card' }, h('h2', {}, '🛡 امنیت ورود'), postureBox, secBox);
 
   const saveW = h('button', { class: 'btn' }, 'تغییر رمز وب‌پنل');
   const curPw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'رمز فعلی' });
@@ -5449,6 +5567,7 @@ async function vSet() {
       h('p', { class: 'hint' }, 'موقع تمدید گزینه‌ی «واریز نشده» را بزنید؛ اگر تا پایان مهلت «✅ واریز شد» نزنید، کاربر خودکار غیرفعال می‌شود (چک هر ۱ دقیقه توسط ربات، و پیام به ادمین‌ها). مهلت را موقع هر تمدید هم می‌توانید جداگانه تغییر دهید.'), h('div', { class: 'btns' }, saveUp)))),
     h('div', { class: 'grp' }, '🛡 امنیت'),
     drawer('security', '🛡', 'امنیت ورود', c.totp ? 'ورود دومرحله‌ای روشن' : '⚠️ ورود دومرحله‌ای خاموش', strip(securityCard)),
+    drawer('sessions', '🖥', 'دستگاه‌های واردشده', 'نشست‌های فعال · خروج از دستگاه‌ها', strip(h('div', { class: 'card' }, h('h2', {}, 'دستگاه‌های واردشده'), sessBox))),
     drawer('pw', '🔑', 'رمز وب‌پنل', `کاربر: ${c.web_user}`, strip(h('div', { class: 'card' }, h('h2', {}, `رمز وب‌پنل (کاربر: ${c.web_user})`), field('رمز فعلی (برای تأیید هویت)', curPw), field('رمز جدید', wp), h('div', { class: 'btns' }, saveW)))),
     drawer('ssl', '🔒', 'SSL و پورت وب‌پنل', sslSub, strip(sslCard)),
     drawer('port', '🔌', 'پورت وب‌پنل', portSub, strip(portCard)),
@@ -5478,6 +5597,7 @@ async function vSet() {
 (function () {
   var T = [
     ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
+    ["neon", "نئون", "#06060d", "#ff2e97", "#00e5ff"],
     ["midnight", "نیمه‌شب", "#0b0e14", "#7aa2f7", "#7dcfff"],
     ["linen", "کتان", "#f6f2ea", "#b4531f", "#1d6f6a"],
     ["violet", "بنفش", "#090d16", "#6366f1", "#22d3ee"],
@@ -5487,7 +5607,7 @@ async function vSet() {
     ["rose", "رز", "#13080e", "#f43f5e", "#a855f7"],
     ["sunset", "کهربایی", "#110c06", "#f59e0b", "#ea580c"]
   ];
-  var META = { midnight: "#0b0e14", aurora: "#05080f", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
+  var META = { midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
   function resolve(t) { return t === "auto" ? (dark && dark.matches ? "midnight" : "light") : t; }

@@ -46,6 +46,8 @@ class SecurityHeaders:
                 add(b"referrer-policy", "no-referrer")
                 add(b"permissions-policy", PERMISSIONS)
                 add(b"cross-origin-opener-policy", "same-origin")
+                add(b"cross-origin-resource-policy", "same-origin")
+                add(b"x-permitted-cross-domain-policies", "none")
                 if https and os.environ.get("REBECCA_HSTS") == "1":
                     add(b"strict-transport-security", "max-age=31536000")
                 if ct.startswith(b"text/html") and path != MINI_PATH:

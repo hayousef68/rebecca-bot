@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
 import io
 import json
 import re
@@ -29,6 +30,7 @@ import tlsutil
 import zarinpal as Z
 from sales import price_for
 from common import get_api, get_panel, load_config, new_panel_id, update_config, RebeccaClient
+from sessions import SessionStore
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
 logging.getLogger("httpx").setLevel(logging.WARNING)      # آدرس درخواست‌های httpx شامل توکن ربات است؛ در لاگ نیاید
@@ -42,6 +44,36 @@ _login_cache = {"mtime": 0.0, "data": ""}
 COOKIE = "rb_session"
 COOKIE_REP = "rb_rep"
 _bg: set = set()
+
+# نشست‌های سمت سرور (sessions.json کنار config.json): لیست دستگاه‌های واردشده، ابطال تکی و «خروج از بقیه‌ی دستگاه‌ها».
+# توکن کوکی همچنان امضاشده است ولی اعتبار واقعی از همین‌جاست؛ پس ابطال نشست فوراً اثر می‌کند.
+_sessions = SessionStore(os.path.join(os.path.dirname(C.CONFIG_FILE) or ".", "sessions.json"))
+SESSION_IDLE = C.SESSION_SHORT          # بی‌کاری بیش از این مدت = انقضای نشست کوتاه‌مدت (نشست «مرا به خاطر بسپار» انقضا ندارد)
+
+
+def _admin_sess(tok: str) -> dict | None:
+    """نشست ادمین: امضای توکن معتبر + نشست در sessions.json زنده باشد. خروجی {"user","exp","sid","rec"} یا None."""
+    s = C.parse_session(tok) if tok else None
+    if not s:
+        return None
+    rec = _sessions.check(s["sid"], idle=SESSION_IDLE) if s["sid"] else None
+    if not rec or rec.get("user") != s["user"]:
+        return None
+    return {**s, "rec": rec}
+
+
+def _new_admin_session(user: str, long: bool, request: Request) -> tuple[str, int]:
+    """ساخت نشست سمت سرور + توکن امضاشده. خروجی (توکن، ttl)."""
+    ip = _client_ip(request)
+    ua = (request.headers.get("user-agent") or "")[:160]
+    ttl = C.SESSION_LONG if long else C.SESSION_SHORT
+    sid = _sessions.create(user, "owner", ttl, long=long, ip=ip, ua=ua)
+    return C.make_session(user, long, sid)
+
+
+def _sid_id(sid: str) -> str:
+    """شناسه‌ی عمومی و کوتاه نشست برای نمایش در UI (خود sid هرگز به مرورگر نمی‌رود)."""
+    return hashlib.sha256(str(sid).encode()).hexdigest()[:16]
 
 
 def _audit(*a, **k) -> None:
@@ -136,6 +168,11 @@ app.add_middleware(_SlowLog)
 from secheaders import SecurityHeaders          # noqa: E402
 app.add_middleware(SecurityHeaders)
 _fails: dict[str, list[float]] = {}
+_fails_user: dict[str, list[float]] = {}      # تلاش‌های ناموفق ورود به تفکیک نام کاربری (مستقل از IP)
+_fails_all: list[float] = []                  # مدارشکن کلی در برابر سیل تلاش ناموفق
+FAIL_WINDOW = 300
+USER_FAIL_MAX = 15                            # ۱۵ تلاش ناموفق برای یک نام کاربری در ۵ دقیقه (از هر IP) ← قفل موقت
+ALL_FAIL_MAX = 80                             # ۸۰ تلاش ناموفق کلی در ۵ دقیقه ← قفل موقت ورود
 
 
 def _client_ip(request: Request) -> str:
@@ -173,7 +210,7 @@ def guard(request: Request):
     if not C.web_configured():
         raise HTTPException(503, "رمز وب‌پنل تنظیم نشده است. روی سرور اجرا کنید: rebecca-bot passwd")
     tok = request.cookies.get(COOKIE, "")
-    if not (tok and C.check_session(tok)) and not _basic_ok(request):
+    if not (tok and _admin_sess(tok)) and not _basic_ok(request):
         raise HTTPException(401, "نشست شما تمام شده؛ دوباره وارد شوید.")
     # ضد CSRF: مرورگر بدون preflight نمی‌تواند هدر سفارشی بفرستد
     if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "rebecca":
@@ -183,7 +220,7 @@ def guard(request: Request):
 def page_guard(request: Request):
     """برای صفحه‌ی اصلی: بدون نشست، به صفحه‌ی ورود هدایت می‌شود."""
     tok = request.cookies.get(COOKIE, "")
-    if C.web_configured() and tok and C.check_session(tok):
+    if C.web_configured() and tok and _admin_sess(tok):
         return None
     rt = request.cookies.get(COOKIE_REP, "")
     if C.web_configured() and rt and C.check_rep_session(rt):
@@ -237,7 +274,7 @@ async def index(request: Request):
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     tok, rt = request.cookies.get(COOKIE, ""), request.cookies.get(COOKIE_REP, "")
-    if C.web_configured() and ((tok and C.check_session(tok)) or (rt and C.check_rep_session(rt))):
+    if C.web_configured() and ((tok and _admin_sess(tok)) or (rt and C.check_rep_session(rt))):
         return RedirectResponse("/", status_code=303)
     return HTMLResponse(_read_cached(LOGIN, _login_cache), headers=_PAGE_HEADERS)
 
@@ -288,12 +325,40 @@ async def _log_login(ip: str, user: str, ok: bool, why: str) -> None:
         _bg_notify(f"🔔 <b>ورود ادمین از IP جدید</b>\nIP: <code>{C.esc(ip)}</code>\nاگر خودتان نیستید فوراً رمز وب‌پنل را عوض و ورود دومرحله‌ای را فعال کنید.")
 
 
-def _fail_hit(ip: str, recent: list[float], now: float, user: str) -> None:
+def _fail_hit(ip: str, recent: list[float], now: float, user: str, track_user: bool = True) -> None:
     recent.append(now)
     _fails[ip] = recent
-    C.prune_attempts(_fails, now, 300)
+    if track_user:
+        _fails_user.setdefault(str(user or "").strip().lower()[:64], []).append(now)
+        _fails_all.append(now)
+        if len(_fails_user) > 2000:                                # سقف حافظه: کلیدهای بی‌فعالیت پاک می‌شوند
+            for k in [k for k, v in _fails_user.items() if not any(now - t < FAIL_WINDOW for t in v)]:
+                _fails_user.pop(k, None)
+        if len(_fails_all) > 500:
+            _fails_all[:] = [t for t in _fails_all if now - t < FAIL_WINDOW]
+    C.prune_attempts(_fails, now, FAIL_WINDOW)
     if len(recent) == 5:
         _bg_notify(f"🚨 <b>چند تلاش ناموفق ورود به وب‌پنل</b>\nIP: <code>{C.esc(ip)}</code>\nنام کاربری: <code>{C.esc(user[:40])}</code>\nاین IP به‌مدت ۵ دقیقه مسدود شد.")
+
+
+def _login_blocked(ip: str, user: str, now: float) -> str:
+    """علت مسدود بودن تلاش ورود ("" = آزاد). سه لایه: IP، نام کاربری، و مدارشکن کلی.
+    لایه‌های نام‌کاربری/کلی مستقل از IP هستند تا چرخش IP یا جعل X-Forwarded-For قفل را دور نزند."""
+    if len([t for t in _fails.get(ip, []) if now - t < FAIL_WINDOW]) >= 5:
+        return "ip"
+    if user and len([t for t in _fails_user.get(str(user).strip().lower()[:64], []) if now - t < FAIL_WINDOW]) >= USER_FAIL_MAX:
+        return "user"
+    if len([t for t in _fails_all if now - t < FAIL_WINDOW]) >= ALL_FAIL_MAX:
+        return "all"
+    return ""
+
+
+def _login_blocked_msg(why: str) -> str:
+    if why == "user":
+        return "تلاش ناموفق زیاد برای این حساب؛ چند دقیقه بعد دوباره امتحان کنید."
+    if why == "all":
+        return "تلاش ناموفق زیاد از چند دستگاه؛ چند دقیقه بعد دوباره امتحان کنید."
+    return "تلاش ناموفق زیاد؛ چند دقیقه بعد دوباره امتحان کنید."
 
 
 def _admin_cookie(resp, tok: str, ttl: int, secure: bool):
@@ -309,10 +374,11 @@ async def login(r: LoginReq, request: Request):
     if not C.web_configured():
         raise HTTPException(503, "رمز وب‌پنل تنظیم نشده است. روی سرور اجرا کنید: rebecca-bot passwd")
     ip, now = _client_ip(request), time.time()
-    recent = [t for t in _fails.get(ip, []) if now - t < 300]
-    if len(recent) >= 5:
-        raise HTTPException(429, "تلاش ناموفق زیاد؛ چند دقیقه بعد دوباره امتحان کنید.")
+    recent = [t for t in _fails.get(ip, []) if now - t < FAIL_WINDOW]
     user = r.user.strip()
+    _why = _login_blocked(ip, user, now)
+    if _why:
+        raise HTTPException(429, _login_blocked_msg(_why))
     secure = _is_https(request)
     if not await asyncio.to_thread(C.check_web_login, user, r.password):      # PBKDF2 سنگین است؛ حلقه‌ی رویداد را نمی‌بندد
         st, rid = await asyncio.to_thread(C.rep_login, user, r.password)      # شاید نماینده باشد
@@ -341,7 +407,7 @@ async def login(r: LoginReq, request: Request):
         return {"ok": True, "need_code": True, "pre": C.make_pre_token(user, r.remember)}
     _fails.pop(ip, None)
     await _log_login(ip, user, True, "admin")
-    tok, ttl = C.make_session(user, r.remember)
+    tok, ttl = _new_admin_session(user, r.remember, request)
     return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, secure)
 
 
@@ -355,13 +421,14 @@ async def login_2fa(r: Login2Req, request: Request):
     if request.headers.get("x-requested-with") != "rebecca":
         raise HTTPException(403, "درخواست نامعتبر.")
     ip, now = _client_ip(request), time.time()
-    recent = [t for t in _fails.get(ip, []) if now - t < 300]
-    if len(recent) >= 5:
-        raise HTTPException(429, "تلاش ناموفق زیاد؛ چند دقیقه بعد دوباره امتحان کنید.")
     p = C.check_pre_token(r.pre)
     if not p:
         raise HTTPException(401, "زمان وارد کردن کد تمام شد؛ دوباره با رمز وارد شوید.")
     user, remember = p
+    recent = [t for t in _fails.get(ip, []) if now - t < FAIL_WINDOW]
+    _why = _login_blocked(ip, user, now)
+    if _why:
+        raise HTTPException(429, _login_blocked_msg(_why))
     if not await asyncio.to_thread(C.totp_verify_use, r.code):
         _fail_hit(ip, recent, now, user)
         await _log_login(ip, user, False, "bad-2fa")
@@ -369,12 +436,22 @@ async def login_2fa(r: Login2Req, request: Request):
         raise HTTPException(401, "کد اشتباه یا قبلاً استفاده شده است. کد جدید اپلیکیشن (یا یک کد بازیابی) را وارد کنید.")
     _fails.pop(ip, None)
     await _log_login(ip, user, True, "admin")
-    tok, ttl = C.make_session(user, remember)
+    tok, ttl = _new_admin_session(user, remember, request)
     return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, _is_https(request))
 
 
 @app.post("/api/logout")
-async def logout():
+async def logout(request: Request):
+    # ضد CSRF: سایت دیگر نباید بتواند ادمین را بی‌خبر خارج کند
+    if request.headers.get("x-requested-with") != "rebecca":
+        raise HTTPException(403, "درخواست نامعتبر.")
+    tok = request.cookies.get(COOKIE, "")
+    s = C.parse_session(tok) if tok else None
+    if s and s.get("sid"):
+        try:
+            _sessions.revoke(s["sid"])                 # نشست سمت سرور هم باطل می‌شود (نه فقط کوکی مرورگر)
+        except Exception:  # noqa: BLE001
+            log.exception("logout revoke")
     resp = JSONResponse({"ok": True})
     resp.delete_cookie(COOKIE, path="/")
     resp.delete_cookie(COOKIE_REP, path="/")
@@ -385,7 +462,7 @@ async def logout():
 async def me(request: Request):
     """نقش نشست فعلی: admin یا rep (برای انتخاب رابط)."""
     tok, rt = request.cookies.get(COOKIE, ""), request.cookies.get(COOKIE_REP, "")
-    if tok and C.check_session(tok):
+    if tok and _admin_sess(tok):
         return {"role": "admin"}
     rr = C.check_rep_session(rt) if rt else None
     if rr:
@@ -1735,7 +1812,7 @@ async def _gate_code(request: Request, code: str, amount: int | None, what: str,
     if code and await asyncio.to_thread(C.totp_verify_use, code):
         return
     if code:
-        _fail_hit(ip, recent, now, "admin")
+        _fail_hit(ip, recent, now, "admin", track_user=False)
         await _log_login(ip, "admin", False, "bad-2fa-op")
     msg = f"برای {what} کد ورود دومرحله‌ای لازم است."
     if code:
@@ -1750,7 +1827,7 @@ async def _pw_gate(request: Request, password: str) -> str:
         raise HTTPException(429, "تلاش ناموفق زیاد؛ چند دقیقه بعد دوباره امتحان کنید.")
     user = str(C.load_config_ro()["web"].get("user", "admin"))
     if not C.check_web_login(user, password):
-        _fail_hit(ip, recent, now, user)
+        _fail_hit(ip, recent, now, user, track_user=False)
         await _log_login(ip, user, False, "bad-password-op")
         await asyncio.sleep(0.6)
         raise HTTPException(403, "رمز وب‌پنل اشتباه است.")
@@ -1803,7 +1880,7 @@ async def twofa_confirm(r: TwoFaConfirmReq, request: Request):
     _audit("ادمین وب‌پنل", "فعال‌سازی ورود دومرحله‌ای", "", "کدهای بازیابی صادر شد")
     _bg_notify("🛡 ورود دومرحله‌ای (2FA) برای وب‌پنل فعال شد.")
     user = str(C.load_config_ro()["web"].get("user", "admin"))
-    tok, ttl = C.make_session(user)                       # کلید نشست عوض شده؛ همین مرورگر وارد بماند
+    tok, ttl = _new_admin_session(user, False, request)   # کلید نشست عوض شده؛ همین مرورگر وارد بماند
     return _admin_cookie(JSONResponse({"ok": True, "codes": codes}), tok, ttl, _is_https(request))
 
 
@@ -1823,6 +1900,107 @@ async def security_settings(r: SecuritySettingsReq, request: Request):
     await asyncio.to_thread(lambda: update_config(lambda c: c["security"].__setitem__("wallet_code_threshold", int(r.wallet_code_threshold))))
     _audit("ادمین وب‌پنل", "تغییر آستانه‌ی کد 2FA", "", f"{r.wallet_code_threshold:,} تومان")
     return {"ok": True}
+
+
+# ───────────────────────────── نمره‌ی امنیت (خودارزیابی) ─────────────────────────────
+@app.get("/api/security/posture", dependencies=[Depends(guard)])
+async def security_posture(request: Request):
+    """چک‌لیست امنیتی وب‌پنل با نمره‌ی ۰ تا ۱۰۰ — همان چیزهایی که یک مهاجم اول از همه چک می‌کند."""
+    cfg = C.load_config_ro()
+    w = cfg["web"]
+    now = time.time()
+    lg = cfg.get("login_log", [])
+    fails_24h = sum(1 for x in lg if not x.get("ok") and now - float(x.get("ts") or 0) < 86400)
+    sh = cfg.get("shop") or {}
+    au = sh.get("auto") or {}
+    zp = sh.get("zp") or {}
+    bk = cfg.get("backup") or {}
+    https = _is_https(request)
+    checks: list[dict] = []
+
+    def chk(cid: str, title: str, ok: bool, weight: int, hint: str = "") -> None:
+        checks.append({"id": cid, "title": title, "ok": bool(ok), "weight": weight, "hint": "" if ok else hint})
+
+    chk("twofa", "ورود دومرحله‌ای (2FA) فعال است", C.totp_enabled(), 3, "با رمز لو رفته، مهاجم بدون کد گوشی وارد نمی‌شود؛ از همین بخش فعالش کنید.")
+    chk("https", "وب‌پنل روی HTTPS باز می‌شود", https, 3, "بدون SSL رمز و کوکی در شبکه خوانده می‌شود؛ از تنظیمات ← SSL روشن کنید.")
+    chk("hsts", "HSTS فعال است (REBECCA_HSTS=1)", bool(https and os.environ.get("REBECCA_HSTS") == "1"), 1, "در سرویس وب‌پنل متغیر محیطی REBECCA_HSTS=1 بگذارید تا مرورگر همیشه HTTPS را اجبار کند.")
+    iters = 0
+    try:
+        iters = int(w.get("iter") or 0)
+    except (TypeError, ValueError):
+        iters = 0
+    chk("hash", "هش رمز با ۶۰۰هزار تکرار PBKDF2 است", iters >= C.PBKDF2_ITERS, 1, "با اولین ورود موفق خودکار ارتقا می‌یابد؛ اگر این پیام را می‌بینید یک‌بار خارج و دوباره وارد شوید.")
+    chk("user", "نام کاربری پیش‌فرض admin عوض شده است", str(w.get("user", "admin")).lower() != "admin", 1, "نام کاربری وب‌پنل را از تنظیمات عوض کنید تا حدس‌زدن نام کاربری بی‌فایده شود.")
+    chk("backup", "بکاپ خودکار روشن است", bool(bk.get("enabled")), 1, "از تنظیمات ← بکاپ و بازیابی روشنش کنید.")
+    chk("backup_enc", "بکاپ رمزگذاری‌شده است", bool(bk.get("password")), 1, "برای بکاپ رمز بگذارید تا فایل بکاپ در تلگرام/سرور قابل خواندن نباشد.")
+    chk("fails", "تلاش ناموفق ورود در ۲۴ ساعت کم است", fails_24h < 20, 1, f"{fails_24h} تلاش ناموفق در ۲۴ ساعت ثبت شده؛ رمز را عوض و 2FA را روشن کنید.")
+    hook_on = bool(au.get("enabled"))
+    chk("hook", "رمز وب‌هوک پیامک قوی است (یا خاموش است)", (not hook_on) or len(str(au.get("secret") or "")) >= 32, 1, "رمز وب‌هوک کوتاه است؛ از تنظیمات فروشگاه یک رمز ۳۲ کاراکتری بسازید.")
+    zp_on = bool(zp.get("merchant")) and bool(zp.get("shop_on") or zp.get("rep_on"))
+    chk("sandbox", "زرین‌پال در حالت آزمایشی نیست (یا تنظیم نشده)", not (zp_on and zp.get("sandbox")), 1, "درگاه روی حالت آزمایشی (sandbox) است؛ در تنظیمات درگاه خاموشش کنید.")
+
+    total_w = sum(x["weight"] for x in checks) or 1
+    got_w = sum(x["weight"] for x in checks if x["ok"])
+    score = int(round(100 * got_w / total_w))
+    if score >= 90:
+        grade, grade_fa = "A", "عالی"
+    elif score >= 75:
+        grade, grade_fa = "B", "خوب"
+    elif score >= 60:
+        grade, grade_fa = "C", "متوسط"
+    elif score >= 40:
+        grade, grade_fa = "D", "ضعیف"
+    else:
+        grade, grade_fa = "E", "بحرانی"
+    return {"score": score, "grade": grade, "grade_fa": grade_fa, "checks": checks,
+            "passed": sum(1 for x in checks if x["ok"]), "total": len(checks),
+            "sessions": len(_sessions.list(idle=SESSION_IDLE))}
+
+
+# ───────────────────────────── نشست‌های فعال (دستگاه‌های واردشده) ─────────────────────────────
+@app.get("/api/sessions", dependencies=[Depends(guard)])
+async def sessions_list(request: Request):
+    """فهرست نشست‌های فعال وب‌پنل: IP، مرورگر، زمان ورود/آخرین فعالیت، نشست جاری."""
+    cur = _admin_sess(request.cookies.get(COOKIE, ""))
+    cur_sid = cur["sid"] if cur else ""
+    items = []
+    for r in _sessions.list(idle=SESSION_IDLE):
+        items.append({
+            "id": _sid_id(r["sid"]),
+            "current": r["sid"] == cur_sid,
+            "ip": r.get("ip", ""),
+            "ua": r.get("ua", ""),
+            "created": int(r.get("created") or 0),
+            "seen": int(r.get("seen") or 0),
+            "exp": int(r.get("exp") or 0),
+            "long": bool(r.get("long")),
+        })
+    return {"items": items, "count": len(items)}
+
+
+@app.post("/api/sessions/{sid_id}/revoke", dependencies=[Depends(guard)])
+async def session_revoke(sid_id: str, request: Request):
+    """ابطال فوری یک نشست دیگر (دستگاه گم‌شده/مشکوک) — همان لحظه آن کوکی بی‌اعتبار می‌شود."""
+    cur = _admin_sess(request.cookies.get(COOKIE, ""))
+    cur_sid = cur["sid"] if cur else ""
+    target = next((r["sid"] for r in _sessions.list(0) if _sid_id(r["sid"]) == sid_id), None)
+    if not target:
+        raise HTTPException(404, "این نشست پیدا نشد یا قبلاً بسته شده است.")
+    if target == cur_sid:
+        raise HTTPException(400, "نشست فعلی را از همین‌جا نبندید؛ از دکمه‌ی «خروج» استفاده کنید.")
+    _sessions.revoke(target)
+    _audit("ادمین وب‌پنل", "ابطال نشست یک دستگاه", sid_id, f"IP: {_client_ip(request)}", cat="sys")
+    return {"ok": True}
+
+
+@app.post("/api/sessions/revoke-others", dependencies=[Depends(guard)])
+async def sessions_revoke_others(request: Request):
+    """خروج از همه‌ی دستگاه‌های دیگر (نشست جاری باز می‌ماند)."""
+    cur = _admin_sess(request.cookies.get(COOKIE, ""))
+    cur_sid = cur["sid"] if cur else ""
+    n = _sessions.revoke_all(keep=cur_sid)
+    _audit("ادمین وب‌پنل", "خروج از همه‌ی دستگاه‌های دیگر", "", f"{n} نشست باطل شد", cat="sys")
+    return {"ok": True, "revoked": n}
 
 
 class WalletReq(BaseModel):
@@ -2247,12 +2425,19 @@ _STATUS_FA = {"active": "فعال", "on_hold": "خام (در انتظار اتص
               "limited": "حجم تمام", "disabled": "غیرفعال"}
 
 
+def _csv_cell(v):
+    """خنثی‌سازی CSV injection: هر مقدار متنی که با = + - @ یا تب/CR شروع شود با ' پیشوند می‌گیرد تا Excel آن را فرمول اجرا نکند."""
+    if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
+
+
 def _csv_response(rows: list[list], header: list[str], filename: str) -> Response:
     """ساخت فایل CSV با BOM تا Excel متن فارسی را درست باز کند."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\r\n")
-    w.writerow(header)
-    w.writerows(rows)
+    w.writerow([_csv_cell(c) for c in header])
+    w.writerows([[_csv_cell(c) for c in row] for row in rows])
     body = "\ufeff" + buf.getvalue()
     return Response(content=body.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
@@ -2784,6 +2969,11 @@ async def settings_save(r: SettingsReq, request: Request):
         if r.alert_low_wallet_threshold is not None:
             alerts["low_wallet_threshold"] = r.alert_low_wallet_threshold
     update_config(mut)
+    if r.web_password:
+        try:
+            _sessions.revoke_all()                         # با عوض شدن رمز، همه‌ی نشست‌های قبلی (حتی دزدیده‌شده) باطل می‌شوند
+        except Exception:  # noqa: BLE001
+            log.exception("revoke sessions on password change")
     if restart_bot:
         try:
             proc = await asyncio.create_subprocess_exec("systemctl", "restart", "rebecca-bot")
@@ -4670,7 +4860,8 @@ def _mini_user(init: str, token: str) -> dict:
     if not got or not hmac.compare_digest(hmac.new(key, chk.encode(), hashlib.sha256).hexdigest(), got):
         raise bad
     try:
-        if time.time() - int(pairs.get("auth_date") or 0) > 86400:
+        ad = int(pairs.get("auth_date") or 0)
+        if ad <= 0 or time.time() - ad > 86400 or ad > time.time() + 60:      # نه قدیمی‌تر از ۲۴ ساعت، نه در آینده
             raise bad
         u = json.loads(pairs.get("user") or "{}")
         full_name = f"{u.get('first_name') or ''} {u.get('last_name') or ''}".strip()
