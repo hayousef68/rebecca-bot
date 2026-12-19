@@ -28,6 +28,7 @@ import re
 import secrets
 import time
 from collections import defaultdict, deque
+from datetime import datetime
 from urllib.parse import unquote, urlsplit
 
 from telegram import (Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton as B, InlineKeyboardMarkup as M, MenuButtonCommands,
@@ -816,6 +817,19 @@ def shop_panel(cfg: dict) -> str:
     return pid if pid and C.get_panel(cfg, pid) else cfg["active_panel"]
 
 
+def _created_ts(u: dict) -> float | None:
+    """زمان ساخت کاربر (ثانیه‌ی یونیکس) از پاسخ پنل؛ None اگر نامعلوم بود."""
+    c = u.get("created_at") if isinstance(u, dict) else None
+    if isinstance(c, (int, float)):
+        return float(c)
+    if isinstance(c, str) and c:
+        try:
+            return datetime.fromisoformat(c.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
 async def _do_buy(oid: str) -> dict:
     o = order_get(oid)
     cfg = C.load_config()
@@ -835,50 +849,90 @@ async def _do_buy(oid: str) -> dict:
     if svc_id is None:
         raise FulfilError("سرویس مناسب در پنل پیدا نشد.", True)
     svc_name = next((s["name"] for s in services if s["id"] == svc_id), str(svc_id))
-    prev_name = o.get("username") or ""      # اگر قبلاً نامی برای همین سفارش رزرو شده، یعنی این تلاش مجدد است
+    prev_name = o.get("username") or ""      # اگر قبلاً نامی برای همین سفارش ثبت شده، یعنی این تلاش مجدد است
     results = None
     async with _lock():
-        name = prev_name
-        if not name:
-            prefix = cfg["default_prefix"]
-            nx = await sales.next_number(api, prefix, len(cfg["panels"]) <= 1)
-            name = C.make_names(prefix, int(nx.get("next") or 1), 1, 1)[0]
-            order_update(oid, username=name, pid=pid)
-        else:                                 # تلاش مجدد: شاید اکانت همان سفارش قبلاً ساخته شده باشد
+        reuse = False
+        if prev_name:                         # تلاش مجدد: فقط اکانتی را تحویل بده که قطعاً همین سفارش ساخته
             try:
-                u = await api.request("GET", api.upath(name))
-                if isinstance(u, dict) and u.get("username"):
-                    results = [{"username": name, "sub": api.full_sub(u.get("subscription_url", ""))}]
+                u = await api.request("GET", api.upath(prev_name))
+                u = u if isinstance(u, dict) and u.get("username") else None
             except C.RebeccaError as e:
                 if e.status != 404:
                     raise FulfilError(f"بررسی پنل ناموفق بود: {e}", False) from e
-        failed: list = []
+                u = None
+            except Exception as e:  # noqa: BLE001
+                raise FulfilError(f"بررسی پنل ناموفق بود: {e.__class__.__name__}", False) from e
+            tok = o.get("sub_token") or ""
+            if u is None:
+                reuse = True                  # نام رزروشده هنوز روی پنل نیست؛ همان را می‌سازیم
+            elif tok and sub_token(u.get("subscription_url") or "") == tok:
+                results = [{"username": prev_name, "sub": api.full_sub(u.get("subscription_url", ""))}]
+            # اگر اکانتِ هم‌نام متعلق به این سفارش نیست (توکن ساب ثبت‌شده یکی نیست)، هرگز تحویلش نده
         if results is None:
-            for _ in range(4):                # اگر هم‌زمان کسی همان شماره را گرفت، شماره‌ی بعدی
+            if reuse:
+                name = prev_name
+            else:
+                prefix = cfg["default_prefix"]
+                nx = await sales.next_number(api, prefix, len(cfg["panels"]) <= 1)
+                start = int(nx.get("next") or 1)
+                if prev_name:
+                    m = re.fullmatch(r"(.*?)(\d+)", prev_name)
+                    if m:
+                        start = max(start, int(m.group(2)) + 1)
+                name = C.make_names(prefix, start, 1, 1)[0]
+            order_update(oid, username=name, pid=pid, sub_token="")
+            failed: list = []
+            for _ in range(8):                # شماره‌ی بعدی تا پیدا شدن نام آزاد
+                # قبل از ساخت مطمئن شو نام از قبل روی پنل نیست تا «وجود بعد از خطا» فقط کار خودمان باشد
+                t0 = time.time()
+                try:
+                    pre = await api.request("GET", api.upath(name))
+                    pre_exists = isinstance(pre, dict) and bool(pre.get("username"))
+                except C.RebeccaError as e:
+                    if e.status != 404:
+                        raise FulfilError(f"بررسی پنل ناموفق بود: {e}", False) from e
+                    pre_exists = False
+                if pre_exists:
+                    m = re.fullmatch(r"(.*?)(\d+)", name)
+                    if not m:
+                        raise FulfilError("نام پیشنهادی روی پنل اشغال است.", False)
+                    name = C.make_names(m.group(1), int(m.group(2)) + 1, 1, 1)[0]
+                    order_update(oid, username=name, sub_token="")
+                    continue
                 try:
                     results, failed = await C.create_users(api, [name], tpl, svc_id, concurrency=1)
                 except Exception:  # noqa: BLE001
                     log.exception("shop create")
                     results, failed = [], [(name, "خطای پنل")]
-                if results or not failed or "قبل" not in failed[0][1]:
+                if results:
+                    order_update(oid, username=name, sub_token=sub_token(results[0]["sub"]))
                     break
+                msg = failed[0][1] if failed else "نامشخص"
+                dup = any(k in msg for k in ("قبل", "already exist", "تکراری"))
+                u = None
+                if not dup:                   # شکست مبهم (timeout/قطعی): ببین پنل اکانت را ساخته یا نه
+                    try:
+                        got = await api.request("GET", api.upath(name))
+                        u = got if isinstance(got, dict) and got.get("username") else None
+                    except Exception:  # noqa: BLE001
+                        raise FulfilError(msg, False)
+                cts = _created_ts(u) if u else None
+                if u is not None and cts is not None and cts >= t0 - 2:
+                    sub = api.full_sub(u.get("subscription_url", ""))
+                    results = [{"username": name, "sub": sub}]
+                    order_update(oid, username=name, sub_token=sub_token(sub))
+                    break
+                if u is not None and cts is None:      # نمی‌دانیم مال ماست یا نه؛ تحویل نده
+                    raise FulfilError(msg, False)
+                # اکانت از قبل وجود داشته (مال دیگری است) یا ساخته نشده ← شماره‌ی بعدی؛ هرگز تحویل نده
                 m = re.fullmatch(r"(.*?)(\d+)", name)
                 if not m:
-                    break
-                name = C.make_names(m.group(1), int(m.group(2)) + 1, 1, 1)[0]
-                order_update(oid, username=name)
-            if not results:
-                msg = failed[0][1] if failed else "نامشخص"
-                try:                          # شکست مبهم (مثلاً timeout): شاید پنل اکانت را ساخته باشد
-                    u = await api.request("GET", api.upath(name))
-                except C.RebeccaError as e:
-                    raise FulfilError(msg, e.status == 404) from e
-                except Exception as e:  # noqa: BLE001
-                    raise FulfilError(msg, False) from e
-                if isinstance(u, dict) and u.get("username"):
-                    results = [{"username": name, "sub": api.full_sub(u.get("subscription_url", ""))}]
-                else:
                     raise FulfilError(msg, False)
+                name = C.make_names(m.group(1), int(m.group(2)) + 1, 1, 1)[0]
+                order_update(oid, username=name, sub_token="")
+            if not results:
+                raise FulfilError(failed[0][1] if failed else "نام پیشنهادی آزاد نشد؛ ادمین بررسی کند.", False)
     uname = results[0]["username"]
     await asyncio.to_thread(customer_add_service, o["uid"], pid, uname)
     return {"results": results, "header": C.build_info(api.name, tpl, svc_name), "username": uname, "tpl": tpl}
