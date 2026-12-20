@@ -34,7 +34,7 @@ from urllib.parse import unquote, urlsplit
 from telegram import (Bot, BotCommand, BotCommandScopeChat, InlineKeyboardButton as B, InlineKeyboardMarkup as M, MenuButtonCommands,
                       MenuButtonWebApp, ReplyKeyboardMarkup, Update, WebAppInfo)
 from telegram.constants import ParseMode
-from telegram.error import BadRequest, Forbidden, TelegramError
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 import common as C

@@ -116,6 +116,33 @@ async def monitor_loop(bot):
         await asyncio.sleep(max(60, mc["interval"]))
 
 
+# ───────────────────────────── همگام‌سازی خودکار سرویس‌های پنل ─────────────────────────────
+async def services_sync_loop(bot, interval: int = 60):
+    """هر دقیقه سرویس‌های همه‌ی پنل‌ها را از API می‌خواند و در کانفیگ ذخیره می‌کند؛ اگر سرویس جدیدی اضافه شده باشد به ادمین خبر می‌دهد."""
+    known: dict[str, set[int]] = {}
+    await asyncio.sleep(20)
+    while True:
+        try:
+            for p in C.load_config()["panels"]:
+                api = C.get_api(p["id"])
+                if not api.is_configured():
+                    continue
+                try:
+                    svcs = await asyncio.wait_for(api.list_services(force=True), 30)
+                except Exception:  # noqa: BLE001
+                    continue
+                ids = {s["id"] for s in svcs}
+                prev = known.get(p["id"])
+                known[p["id"]] = ids
+                if prev is None or not ids - prev:
+                    continue                                      # اولین دور یا بدون تغییر
+                new = [s["name"] for s in svcs if s["id"] in ids - prev]
+                await notify(bot, f"🆕 سرویس جدید در پنل <b>{C.esc(p['name'])}</b> شناسایی شد و به ربات و وب‌پنل اضافه شد:\n" + "\n".join(f"• {C.esc(n)}" for n in new))
+        except Exception:  # noqa: BLE001
+            log.exception("services sync")
+        await asyncio.sleep(interval)
+
+
 # ───────────────────────────── غیرفعال‌سازی خودکارِ «واریز نشده» ─────────────────────────────
 async def unpaid_sweep(bot) -> int:
     """کاربرانی که مهلتِ «واریز نشده»شان تمام شده را غیرفعال می‌کند؛ تعداد غیرفعال‌شده‌ها را برمی‌گرداند."""

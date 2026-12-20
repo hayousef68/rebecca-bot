@@ -269,7 +269,7 @@ async def validate_and_pick_service(update, context):
         await context.bot.send_message(update.effective_chat.id, f"⚠️ {e}\nدوباره نام پایه را بفرستید:", reply_markup=cancel_kb())
         return C_BASE
     try:
-        services = await get_api(cr["pid"]).list_services()
+        services = await get_api(cr["pid"]).list_services(force=True)
         if not services:
             raise C.RebeccaError("لیست سرویس‌های این پنل خوانده نشد؛ اتصال پنل را بررسی کنید.")
     except Exception as e:  # noqa: BLE001
@@ -1147,6 +1147,7 @@ async def post_init(app: Application):
         asyncio.create_task(sales.watch_loop()), asyncio.create_task(sales.report_loop(app.bot)),
         asyncio.create_task(ops.reminder_loop(app.bot)), asyncio.create_task(ops.monitor_loop(app.bot)),
         asyncio.create_task(ops.unpaid_loop(app.bot)), asyncio.create_task(sales.backup_loop(app.bot)),
+        asyncio.create_task(ops.services_sync_loop(app.bot)),   # سرویس جدید پنل خودکار خوانده می‌شود
         asyncio.create_task(ops.recon_loop(app.bot)),   # ردیاب اختلاف مالی هر ۶ ساعت
           # بکاپ اصلی روزانه ۱۲:۰۰
     ]

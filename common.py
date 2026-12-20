@@ -46,6 +46,8 @@ DEFAULT_TEMPLATES = {
 }
 AUDIT_MAX = 3000          # سقف رویدادهای لاگ فعالیت (قدیمی‌ترها حذف می‌شوند)
 AUDIT_CATS = ("wallet", "rep", "user", "del", "sys")
+# لیست سرویس‌های پنل فقط این‌قدر کش می‌شود؛ سرویس جدید حداکثر چند ثانیه بعد خودکار دیده می‌شود
+SERVICES_TTL = 15
 DEFAULT_SERVICES = [{"id": 6, "name": "Hamkari"}, {"id": 1, "name": "ms"}, {"id": 5, "name": "Tes"}]
 
 DEFAULT_CFG = {
@@ -2261,7 +2263,7 @@ class RebeccaClient:
         return f"{self.sub_base}/{sub.lstrip('/')}"
 
     async def list_services(self, force: bool = False) -> list[dict]:
-        if not force and self._svc[1] and time.time() - self._svc[0] < 120:
+        if not force and self._svc[1] and time.time() - self._svc[0] < SERVICES_TTL:
             return self._svc[1]
         if self.is_configured():
             for ep in self.SERVICE_PATHS:

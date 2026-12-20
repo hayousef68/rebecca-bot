@@ -2853,7 +2853,7 @@ async function vCreate() {
   const st = S.st;
   if (!hasPanel()) return mount(h('div', { class: 'card' }, h('h2', {}, 'اتصال به پنل'), h('p', { class: 'hint' }, 'ابتدا از تب «تنظیمات» یک پنل ربکا اضافه کنید.'), h('div', { class: 'btns' }, h('button', { class: 'btn pri', onclick: () => go('set') }, 'رفتن به تنظیمات'))));
   let services = [];
-  try { services = (await api('/services')).services; } catch (e) { toast(e.message, true); }
+  try { services = (await api('/services?refresh=1')).services; } catch (e) { toast(e.message, true); }
   const psel = h('select', {}, st.panels.map(p => h('option', { value: p.id, selected: p.id === S.panel }, p.name + (p.ok ? '' : ' (ناقص)'))));
   psel.onchange = () => setPanel(psel.value);
   const tpl = h('select', {});
@@ -3175,7 +3175,7 @@ async function vUsers() {
   search.addEventListener('input', debounce(apply, 300));
   search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); search.blur(); } });
   clear.onclick = () => { search.value = ''; U.q = ''; clear.hidden = true; load(true); search.focus(); };
-  try { S.svcs = (await api('/services')).services; } catch { S.svcs = []; }
+  try { S.svcs = (await api('/services?refresh=1')).services; } catch { S.svcs = []; }
   mount(h('div', { class: 'sbox' }, search, clear), chips, info, list, pg, bulkBar); load(true);
 }
 

@@ -4025,7 +4025,7 @@ async def shop_settings(r: ShopSettingsReq, request: Request):
                            ("عضویت اجباری", r.force_enabled is not None or force_list is not None), ("تست رایگان", r.test_enabled is not None or r.test_template is not None or r.test_prefix is not None or r.test_hours is not None),
                            ("توکن ربات فروش", token_changed),
                            ("تأیید خودکار", any(x is not None for x in (r.auto_enabled, r.auto_unit, r.auto_minutes, r.auto_max, r.auto_daily, r.auto_must)) or r.auto_regen)) if v]
-    _aud("تنظیمات فروشگاه", "", "، ".join(what) + (f" — " + "، ".join("****" + c["number"][-4:] for c in cards_new) if cards_new else ""), "sys")
+    _aud("تنظیمات فروشگاه", "", "، ".join(what) + (" — " + "، ".join("****" + c["number"][-4:] for c in cards_new) if cards_new else ""), "sys")
     restarted = False
     if token_changed:                         # Runner فقط داخل پروسه‌ی ربات است؛ برای اتصال/قطع ربات فروش ربات مدیریت ریستارت می‌شود
         try:
