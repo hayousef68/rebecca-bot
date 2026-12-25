@@ -229,6 +229,7 @@ do_update() {
   fi
   download; setup_venv
   write_units; start_services; ok "به‌روزرسانی انجام شد (تنظیمات و داده‌ها حفظ شد)."
+  info "نسخه‌ی پنل: $(sed -n "s/^const UI_VERSION = '\(.*\)';.*/\1/p" "$DIR/index.html" | head -1)"
 }
 
 do_uninstall() {

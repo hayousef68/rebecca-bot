@@ -101,7 +101,7 @@ def main_kb() -> M:
         [B("⚡ ساخت سریع", callback_data="c:quick"), B("🎯 ساخت با انتخاب تمپلت", callback_data="c:pick")],
         [B("🔍 جستجو و مدیریت کاربر", callback_data="search"), B("📋 لیست کاربران", callback_data="l:all:0")],
         [B("⚙️ تمپلت‌ها", callback_data="t:menu"), B("📊 وضعیت سرور", callback_data="stats")],
-        [B("⏳ رو به انقضا", callback_data="x:soon"), B("📥 خروجی لینک‌ها", callback_data="export")],
+        [B("📥 خروجی لینک‌ها", callback_data="export")],
         [B("🤝 نماینده‌ها", callback_data="x:reps"), B("🧾 فعالیت‌های اخیر", callback_data="x:audit")],
         [B("🩺 سلامت سیستم", callback_data="x:health"), B("💾 بکاپ فوری", callback_data="x:backup")],
         [B("▶️ ادامه‌ی فروش (متوقف است)" if any(cfg["pause"][k] for k in ("shop", "rep")) else "⏸ توقف موقت فروش", callback_data="x:pause")],
@@ -1149,17 +1149,6 @@ def _x_kb(what: str, extra=None) -> M:
     return M(list(extra or []) + [[B("🔄 به‌روزرسانی", callback_data=f"x:{what}"), B("🔙 منوی اصلی", callback_data="back")]])
 
 
-async def _x_soon():
-    api = get_api()
-    rc = load_config()["reminders"]
-    items = await ops.find_soon(api, rc["days"], rc["low_pct"])
-    if not items:
-        return "✅ کاربری در آستانه‌ی انقضا یا اتمام حجم نیست.", None
-    rows = [[B(f"👤 {x['username']}", callback_data=f"u:view:{api.pid}:{x['username']}") for x in items[i:i + 2]] for i in range(0, min(len(items), 10), 2)
-            if all(len(f"u:view:{api.pid}:{x['username']}".encode()) <= 64 for x in items[i:i + 2])]
-    return ops.format_soon(api.name, items), rows
-
-
 async def _x_reps():
     reps = load_config()["reps"]
     if not reps:
@@ -1217,7 +1206,7 @@ async def extra_cb(update, context):
         p = await asyncio.to_thread(lambda: C.set_pause(**{k: not load_config()["pause"][k]}))
         _aud(update, "توقف/ادامه فروش", k, "متوقف" if p[k] else "باز", cat="sys")
     try:
-        text, rows = await {"soon": _x_soon, "reps": _x_reps, "audit": _x_audit, "health": _x_health, "pause": _x_pause}[what]()
+        text, rows = await {"reps": _x_reps, "audit": _x_audit, "health": _x_health, "pause": _x_pause}[what]()
     except Exception as e:  # noqa: BLE001
         text, rows = err_text(e), None
     await show(update, context, text[:4000] if len(text) <= 4000 else text[:text.rfind("\n", 0, 3900)] + "\n…", _x_kb(what, rows))
@@ -1282,7 +1271,7 @@ def build_app() -> Application:
             cb(db_start, pattern=r"^db:start$"), cb(tpl_menu, pattern=r"^t:menu$"), cb(tpl_action, pattern=r"^t:(sel|del|mode|edit):\d+$"),
             cb(list_users, pattern=r"^l:"), cb(stats, pattern=r"^stats$"), cb(core_cb, pattern=r"^core:(ask|go):\w+$"),
             cb(export_cb, pattern=r"^export$"),
-            cb(extra_cb, pattern=r"^x:(soon|reps|audit|health|backup|pause(:(shop|rep))?)$"),
+            cb(extra_cb, pattern=r"^x:(reps|audit|health|backup|pause(:(shop|rep))?)$"),
             cb(user_action, pattern=r"^u:(view|qr|rst|rev|tg|del|delok|undo):"),
         ],
         states={

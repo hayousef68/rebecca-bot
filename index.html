@@ -13,7 +13,7 @@
 <title>پنل </title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{var t=localStorage.getItem("rb-theme")||"obsidian";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"obsidian":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem("rb-skin")!=="3.1"){var o=localStorage.getItem("rb-theme");if(o&&o!=="auto"&&o!=="obsidian"&&o!=="pearl"){localStorage.setItem("rb-theme-old",o);localStorage.setItem("rb-theme",o==="light"||o==="linen"?"pearl":"obsidian")}localStorage.setItem("rb-skin","3.1")}}catch(e){}try{var t=localStorage.getItem("rb-theme")||"obsidian";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"obsidian":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14;
@@ -2063,11 +2063,36 @@ html:is([data-theme=obsidian], [data-theme=pearl]):not(.desk) #nav {
 .soon small { color: var(--mu); }
 .pausebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 12px; }
 </style>
+<style id="design31">
+.qstrip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.qstrip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--s1); color: var(--tx); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.qstrip button span { font-size: 20px; line-height: 1; }
+.qstrip button.warn { border-color: var(--warn); color: var(--warn); }
+.tgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+html.desk .tgrid { grid-template-columns: repeat(4, 1fr); }
+.tgrid button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 104px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--s0); color: var(--tx); font: inherit; text-align: start; cursor: pointer; }
+.tgrid button span { font-size: 22px; line-height: 1.2; }
+.tgrid button b { font-size: var(--fs-sm); }
+.tgrid button small { color: var(--mu); font-size: var(--fs-xs); line-height: 1.5; }
+.tgrid button:hover, .qstrip button:hover { border-color: var(--ac); }
+.tgrid button:disabled { opacity: .55; }
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.sw:first-of-type { border-top: 0; }
+.sw .btn { flex: 0 0 auto; width: auto; min-width: 120px; }
+.tres { margin-top: 12px; }
+.tres .ln { display: flex; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.tres .ln small, .tlog small { color: var(--mu); display: block; }
+html:is([data-theme=obsidian], [data-theme=pearl]) .dash-head { padding: 18px; border-radius: 16px; background: var(--ac); color: var(--ac-ink); }
+html:is([data-theme=obsidian], [data-theme=pearl]) .dash-head :is(h2, p) { color: inherit; }
+html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on { background: var(--ac); color: var(--ac-ink); }
+html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on svg { color: var(--ac-ink); background: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::after, html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::before { display: none; }
+</style>
 
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت</small></div></div>
+<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۱</small></div></div>
 <header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
 <div id="alertbar"></div>
 <main id="view"></main>
@@ -2243,6 +2268,7 @@ function openCmdPalette() {
   if ($('#cmdpal')) return;
   const isRep = $('#psel').hidden && $('header h1') && $('header h1').textContent.includes('نماینده');
   const baseCmds = isRep || S.staff ? [] : [
+    { ic: '⚡', title: 'ابزار: بکاپ، سلامت، توقف فروش، تمدید گروهی', sub: 'صفحه', run: () => go('tools') },
     { ic: '➕', title: 'ساخت اکانت جدید', sub: 'تب ساخت', run: () => go('create') },
     { ic: '👥', title: 'لیست و جستجوی کاربران', sub: 'تب کاربران', run: () => go('users') },
     { ic: '📊', title: 'داشبورد و گزارش فروش', sub: 'تب خانه', run: () => go('home') },
@@ -2627,6 +2653,7 @@ function empty(kind, title, hint) {
 
 const S = { st: null, panel: null, tab: 'create', users: { q: '', status: '', scope: 'panel', label: '', off: 0 }, last: null };
 const ICONS = {
+  tools: '<path d="M13 3 5 13.5h6L10 21l9-11.5h-6z" fill="currentColor" fill-opacity=".16"/>',
   wallet: '<rect x="3" y="6" width="18" height="13.5" rx="3.5" fill="currentColor" fill-opacity=".16"/><path d="M3 10.2h18M16 14.8h2.2"/><path d="M6.5 6 15 3.6"/>',
   create: '<rect x="3.5" y="3.5" width="17" height="17" rx="5.5" fill="currentColor" fill-opacity=".16"/><path d="M12 8v8M8 12h8"/>',
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.4 3 5.2"/>',
@@ -2678,10 +2705,10 @@ function tplOptions(entries, mkOpt) {
   if (gs.length < 2) return entries.map(e => mkOpt(e));
   return gs.map(g => h('optgroup', { label: g.label }, g.items.map(e => mkOpt(e))));
 }
-const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربران'], ['home', 'home', 'خانه'], ['tpl', 'tpl', 'تمپلت'], ['shop', 'shop', 'فروشگاه'], ['set', 'set', 'تنظیمات']];
+const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربران'], ['home', 'home', 'خانه'], ['tools', 'tools', 'ابزار'], ['tpl', 'tpl', 'تمپلت'], ['shop', 'shop', 'فروشگاه'], ['set', 'set', 'تنظیمات']];
 
 const NAV_SEC = { create: 'عملیات', tpl: 'مدیریت', set: 'سیستم' };                         // عنوان بخش‌ها (فقط در سایدبار دسکتاپ دیده می‌شود)
-const NAV_ORD = { home: 1, create: 2, users: 3, tpl: 5, shop: 6, set: 8 };                    // ترتیب سایدبار: داشبورد اول
+const NAV_ORD = { home: 1, create: 2, users: 3, tools: 3, tpl: 5, shop: 6, set: 8 };                    // ترتیب سایدبار: داشبورد اول
 function renderNav() {
   const nav = $('#nav'); nav.style.setProperty('--n', TABS.length);
   window.RBUI = window.RBUI || { tabs: [], goto: null };
@@ -2860,22 +2887,6 @@ async function vStaffShop() {
         can('topups.resolve') ? act('✅ تأیید', 'pri', () => withCode(code => api('/topups/' + x.id, 'POST', { approve: true, amount: x.amount, as_debt: true, code }))) : null,
         can('topups.resolve') ? act('✖ رد', 'bad', () => api('/topups/' + x.id, 'POST', { approve: false, amount: null, as_debt: false, code: '' })) : null)) : h('p', { class: 'hint' }, 'درخواستی نیست.')));
 }
-/* رو به انقضا: دیدن و پرش مستقیم به کاربر */
-function soonCard() {
-  const fa = n => n.toLocaleString('fa-IR');
-  const box = h('div', {}, h('p', { class: 'hint' }, 'در حال بررسی…'));
-  const days = h('select', { 'aria-label': 'بازه', style: 'width:auto' }, [1, 3, 7, 14].map(n => h('option', { value: n, selected: n === 3 }, fa(n) + ' روز')));
-  const load = async () => {
-    try {
-      const r = await api('/expiring?days=' + days.value);
-      box.replaceChildren(...(r.items.length ? r.items.slice(0, 12).map(x => h('button', { type: 'button', class: 'soon', onclick: () => { S.users.q = x.username; S.users.status = ''; go('users'); } },
-        h('b', { dir: 'ltr' }, x.username), h('small', {}, x.reason))) : [h('p', { class: 'hint' }, 'کاربری در این بازه نیست.')]));
-      if (r.total > 12) box.append(h('p', { class: 'hint' }, `و ${fa(r.total - 12)} کاربر دیگر`));
-    } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); }
-  };
-  days.onchange = load; load();
-  return h('div', { class: 'card' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, h('h2', {}, 'رو به انقضا'), days), box);
-}
 function pauseBar() {
   const box = h('div', {});
   api('/pause').then(p => {
@@ -2936,7 +2947,61 @@ function accessCards() {
   api('/pause').then(p => { ps.checked = p.shop; pr.checked = p.rep; pn.value = p.note; }).catch(er);
   return { staff, ip, pause };
 }
-const VIEWS = { create: () => vCreate(), users: () => vUsers(), home: () => vHome(S.homeTab === 'ana' ? 'ana' : 'home'), tpl: () => vTpl(), shop: () => vShop(), set: () => vSet() };
+/* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
+const UI_VERSION = '3.2';
+const goTool = id => { S.toolAt = id; go('tools'); };
+function quickStrip() {
+  const b = (ic, t, id) => h('button', { type: 'button', onclick: () => goTool(id) }, h('span', {}, ic), t);
+  const pz = b('⏯', 'توقف فروش', 't-pause');
+  api('/pause').then(p => { if (p.shop || p.rep) { pz.classList.add('warn'); pz.lastChild.textContent = 'فروش متوقف'; } }).catch(() => {});
+  return h('div', { class: 'qstrip' }, pz, b('💾', 'بکاپ', 't-ops'), b('🩺', 'سلامت', 't-ops'));
+}
+async function vTools() {
+  const fa = n => (+n || 0).toLocaleString('fa-IR');
+  /* وضعیت فروش */
+  const swBox = h('div', {});
+  let pz = await api('/pause');
+  const drawPause = () => swBox.replaceChildren(...[['shop', '🛒 فروشگاه'], ['rep', '🤝 خرید نماینده‌ها']].map(([k, t]) => {
+    const b = h('button', { type: 'button', class: 'btn ' + (pz[k] ? 'pri' : 'bad') }, pz[k] ? '▶️ باز کردن' : '⏸ توقف');
+    b.onclick = async () => {
+      if (!pz[k] && !await uiConfirm(`${t} متوقف شود؟ خرید و تمدید تازه ثبت نمی‌شود.`, { title: '⏸ توقف فروش', okText: 'متوقف شود', danger: true })) return;
+      b.disabled = true;
+      try { const cur = await api('/pause'); pz = await api('/pause', 'POST', { shop: cur.shop, rep: cur.rep, note: cur.note || '', [k]: !pz[k] }); toast('✅ ذخیره شد'); }
+      catch (e) { toast(e.message, true); }
+      drawPause();
+    };
+    return h('div', { class: 'sw' }, h('span', {}, h('b', {}, t), h('br'), h('small', { style: `color:var(--${pz[k] ? 'warn' : 'ok'})` }, pz[k] ? 'متوقف' : 'باز')), b);
+  }));
+  drawPause();
+  /* عملیات یک‌کلیکی */
+  const out = h('div', { class: 'tres' });
+  const show = (title, rows) => out.replaceChildren(h('h2', {}, title), ...rows.map(([ic, a, b]) => h('div', { class: 'ln' }, h('span', {}, ic), h('span', {}, h('b', {}, a), b ? h('small', {}, b) : null))));
+  const tile = (ic, t, sub, fn) => { const b = h('button', { type: 'button' }, h('span', {}, ic), h('b', {}, t), h('small', {}, sub));
+    b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { toast(e.message, true); } finally { b.disabled = false; } }; return b; };
+  const LV = { ok: '✅', warn: '⚠️', bad: '❌' };
+  const ops = h('div', { class: 'tgrid' },
+    tile('🩺', 'بررسی سلامت', 'پنل، ربات، دیسک و بکاپ', async () => { const r = await api('/health'); show('نتیجه‌ی بررسی سلامت', r.items.map(x => [LV[x.level] || '•', x.title, x.text])); }),
+    tile('💾', 'بکاپ در تلگرام', 'ارسال فوری برای ادمین‌ها', async () => { await api('/backup/send', 'POST'); toast('✅ بکاپ به تلگرام ارسال شد'); }),
+    tile('🗂', 'نقطه‌ی بازیابی', 'ذخیره‌ی فوری روی سرور', async () => { const r = await api('/backup/snapshot', 'POST'); show('نقطه‌ی بازیابی ساخته شد', [['✅', r.name, 'از تنظیمات ← بکاپ قابل بازگردانی است']]); }),
+    tile('📡', 'تست کانفیگ‌ها', 'بررسی اتصال همین حالا', async () => { const r = await api('/checker/run', 'POST'); if (r.skipped) throw new Error('تست انجام نشد؛ منبع کانفیگ را در خانه ← تحلیل تنظیم کنید.'); toast('✅ تست انجام شد'); go('home', 'ana'); }),
+    tile('⬇️', 'خروجی کاربران', 'فایل CSV برای اکسل', async () => { window.open('/api/users/export.csv' + (S.panel ? '?panel=' + encodeURIComponent(S.panel) : ''), '_blank'); }),
+    tile('💻', 'خروج بقیه‌ی دستگاه‌ها', 'فقط همین دستگاه می‌ماند', async () => { if (!await uiConfirm('همه‌ی دستگاه‌های دیگر از پنل خارج شوند؟', { title: '💻 خروج دستگاه‌ها', danger: true })) return; const r = await api('/sessions/revoke-others', 'POST', {}); toast(`✅ ${fa(r.revoked)} دستگاه خارج شد`); }),
+    tile('👥', 'همکاران', 'نقش مالی، پشتیبان، مشاهده‌گر', async () => { S.setOpen = 'staff'; go('set'); }),
+    tile('📍', 'IP مجاز', 'محدود کردن ورود مدیریت', async () => { S.setOpen = 'allowip'; go('set'); }));
+  /* نماینده‌ها و فعالیت‌ها */
+  const reps = h('div', {}), log = h('div', { class: 'tlog' });
+  const bad = box => e => box.replaceChildren(h('p', { class: 'err' }, e.message));
+  api('/reps').then(r => { const L = [...r.reps].sort((a, b) => a.balance - b.balance);
+    reps.replaceChildren(...(L.length ? [h('p', { class: 'hint' }, `جمع موجودی: ${fa(L.reduce((s, x) => s + x.balance, 0))} تومان · کم‌موجودی‌ها اول`),
+      ...L.slice(0, 8).map(x => h('button', { type: 'button', class: 'soon', onclick: () => { S.setOpen = 'reps'; go('set'); } }, h('b', {}, (x.blocked ? '⛔ ' : x.locked ? '🔒 ' : '') + (x.label || x.name)), h('small', { class: 'balval-t' }, fa(x.balance) + ' تومان')))] : [h('p', { class: 'hint' }, 'هنوز نماینده‌ای ندارید.')])); }).catch(bad(reps));
+  api('/audit?limit=8').then(r => log.replaceChildren(...(r.items.length ? r.items.map(x => h('div', { class: 'soon', style: 'cursor:default' }, h('span', {}, x.action, h('small', {}, x.actor || '')), h('small', {}, new Date(x.ts * 1000).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })))) : [h('p', { class: 'hint' }, 'رویدادی ثبت نشده.')]))).catch(bad(log));
+  const card = (id, t, ...n) => h('div', { class: 'card', id }, h('h2', {}, t), ...n);
+  mount(card('t-ops', 'عملیات یک‌کلیکی', ops, out), card('t-pause', 'وضعیت فروش', swBox),
+    card('t-reps', 'موجودی نماینده‌ها', reps), card('t-log', 'آخرین فعالیت‌ها', log), h('p', { class: 'hint', style: 'text-align:center' }, 'نسخه‌ی پنل: ' + UI_VERSION));
+  const at = S.toolAt; S.toolAt = '';
+  if (at) setTimeout(() => { const e = document.getElementById(at); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 76, behavior: 'smooth' }); }, 60);
+}
+const VIEWS = { tools: () => vTools(), create: async () => { await vCreate(); if (!S.staff && hasPanel()) $('#view').prepend(quickStrip()); }, users: () => vUsers(), home: () => vHome(S.homeTab === 'ana' ? 'ana' : 'home'), tpl: () => vTpl(), shop: () => vShop(), set: () => vSet() };
 let _going = false, _next = null;
 const REMEMBER_TAB = false;      // false = مثل قبل: هر بار که پنل باز یا رفرش می‌شود روی «ساخت» می‌آید؛ true = همان تبِ قبلی باز شود
 function saveTab(tab) {
@@ -4454,7 +4519,7 @@ async function vHome(mode) {
     mount(homeSeg, anaHead, targetBox, trendBox, h('div', { class: 'sec' }, h('h2', {}, 'توزیع و سلامت'), anaRef), chartBox, buildCheckerCard());
     return;
   }
-  mount(pauseBar(), homeSeg, head, S.staff ? null : quick, soonCard(), svcBox, saleBox, h('div', { class: 'sec' }, h('h2', {}, 'وضعیت پنل و سرور'), refB),
+  mount(pauseBar(), homeSeg, head, S.staff ? null : quickStrip(), S.staff ? null : quick, svcBox, saleBox, h('div', { class: 'sec' }, h('h2', {}, 'وضعیت پنل و سرور'), refB),
     usersBox, sysBox, extraBox, repCard, res);
   const core = h('button', { class: 'btn' }, '🔄 ریستارت هسته Xray');
   core.onclick = async () => { if (await uiConfirm('هسته Xray ریستارت شود؟ اتصال کاربران برای چند ثانیه قطع می‌شود.', { title: '🔄 ریستارت هسته Xray', okText: 'ریستارت شود', danger: true })) run(core, async () => { await api('/core/restart', 'POST'); toast('ریستارت شد'); }); };

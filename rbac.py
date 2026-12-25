@@ -37,7 +37,7 @@ _R = lambda m, p, a: (m, re.compile(p), a)          # noqa: E731
 ROUTES = [
     # --- فقط‌خواندنی
     _R("GET", r"^/api/(me|state|defaults|services|service-counts|stats|live|health|checker|pause)$", "health.read"),
-    _R("GET", r"^/api/(users|next-name|qr|labels|expiring)$", "users.read"),
+    _R("GET", r"^/api/(users|next-name|qr|labels)$", "users.read"),
     _R("GET", r"^/api/user/[^/]+/history$", "users.read"),
     _R("GET", r"^/api/report(/[a-z]+)?$", "reports.read"),
     _R("GET", r"^/api/sales/target$", "reports.read"),

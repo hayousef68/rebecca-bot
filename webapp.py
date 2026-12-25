@@ -1961,7 +1961,7 @@ async def security_settings(r: SecuritySettingsReq, request: Request):
     return {"ok": True}
 
 
-# ───────────────────────────── همکاران، محدودیت IP، توقف فروش، رو به انقضا ─────────────────────────────
+# ───────────────────────────── همکاران، محدودیت IP، توقف فروش ─────────────────────────────
 class StaffReq(BaseModel):
     name: str = Field(max_length=32)
     role: str = Field(max_length=16)
@@ -2047,13 +2047,6 @@ async def pause_set(r: PauseReq):
     p = await asyncio.to_thread(C.set_pause, r.shop, r.rep, r.note)
     _aud("توقف/ادامه فروش", "", f"فروشگاه: {'متوقف' if p['shop'] else 'باز'}؛ نماینده‌ها: {'متوقف' if p['rep'] else 'باز'}", "sys")
     return p
-
-
-@app.get("/api/expiring", dependencies=[Depends(guard)])
-async def expiring(days: int = Query(3, ge=1, le=30), low: int = Query(10, ge=0, le=50), api: RebeccaClient = Depends(P)):
-    """کاربران فعالی که به‌زودی منقضی می‌شوند یا حجم‌شان رو به پایان است."""
-    items = await ops.find_soon(api, days, low)
-    return {"total": len(items), "items": [{"username": x["username"], "reason": x["reason"]} for x in items[:100]]}
 
 
 # ───────────────────────────── نمره‌ی امنیت (خودارزیابی) ─────────────────────────────
