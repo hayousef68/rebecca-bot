@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0e14">
+<meta name="theme-color" content="#06070b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
@@ -13,7 +13,8 @@
 <title>پنل </title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{if(localStorage.getItem("rb-skin")!=="4.0"){localStorage.setItem("rb-theme","spatial");localStorage.setItem("rb-skin","4.0")}}catch(e){}try{var t=localStorage.getItem("rb-theme")||"spatial";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"spatial":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/space-grotesk/index.css">
+<script>try{if(localStorage.getItem("rb-skin")!=="6.0"){var o=localStorage.getItem("rb-theme");if(!o||o==="obsidian"||o==="simorgh")localStorage.setItem("rb-theme","nova");localStorage.setItem("rb-skin","6.0")}}catch(e){}try{var t=localStorage.getItem("rb-theme")||"nova";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"nova":"pearl";if(t==="midnight")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14;
@@ -2090,489 +2091,797 @@ html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on svg { color: va
 html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::after, html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::before { display: none; }
 </style>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/index.css">
-<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
-<style id="spatial-glass-v4">
-/* ═══════════════════════════════════════════════════════════════════════
-   REBECCA SPATIAL GLASS — نسل ۴ (Apple Spatial Glass Architecture)
-   ساختار کاملاً جدید روی کل پنل با حفظ ۱۰۰٪ قابلیت‌ها و منطق اصلی
-   ═══════════════════════════════════════════════════════════════════════ */
-:root {
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --sp-blur: blur(26px) saturate(165%);
-  --sp-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  --sp-shadow-sm: 0 10px 28px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --sp-r-xl: 26px;
-  --sp-r-lg: 20px;
-  --sp-r-md: 15px;
-}
 
-/* Spatial theme (پیش‌فرض جدید) */
-html[data-theme=spatial] {
-  --bg: #070a14;
-  --s0: rgba(16, 22, 40, 0.48);
-  --s1: rgba(20, 28, 50, 0.54);
-  --s2: rgba(34, 46, 78, 0.64);
-  --line: rgba(255, 255, 255, 0.13);
-  --tx: #f3f6ff;
-  --mu: #9eb0cc;
+
+
+<style id="design6">
+/* ═══════════════════════════════════════════════════════════════════════
+   قالب «نوا» (Nova) — نسخه ۶؛ بازطراحی ساختاری کامل (نه تغییر رنگ)
+   • پوسته: نوار فرمان افقی شناور + ناوبری قرصی وسط صفحه (بدون سایدبار) در دسکتاپ
+             + اپ‌بار جمع‌وجور و داک شیشه‌ای پایین در موبایل
+   • ساختار نماها با موتور قالب (اسکریپت پایین صفحه) بازچینی می‌شود:
+     داشبورد بنتو، میزکار کاربران، مرکز تنظیمات دوپنلی، استودیو ساخت،
+     ویترین قیمت تمپلت‌ها، لانچر ابزارها و داشبورد فروشگاه
+   • بدون کتابخانه بیرونی؛ سازگار با CSP پنل
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ───────── توکن‌ها ───────── */
+html[data-theme=nova] {
+  --bg: #06070b;
+  --s0: #0b0d15;
+  --s1: #10131f;
+  --s2: #181d2e;
+  --line: #242b46;
+  --tx: #eef0fb;
+  --mu: #8a92b5;
   --fg: #ffffff;
-  --ac: #7c9cff;
-  --ac2: #4ee1c8;
-  --ac-ink: #050811;
-  --ok: #38e29d;
-  --bad: #ff6b8b;
-  --warn: #fbbf24;
-  --info: #60a5fa;
-  --glass: 1;
+  --ac: #c8f751;
+  --ac2: #58e6c4;
+  --ac-ink: #0b1206;
+  --ok: #3ee08f;
+  --bad: #ff5d7a;
+  --warn: #ffc14d;
+  --info: #6ea8ff;
+  --r: 24px;
+  --rad: 15px;
+  --sbw: 0px;
+  --shadow: 0 30px 70px -30px rgba(0, 0, 0, .92);
+  --shadow-sm: 0 16px 38px -24px rgba(0, 0, 0, .85);
+  --ring: 0 0 0 4px color-mix(in srgb, var(--ac) 22%, transparent);
+  --accent-grad: linear-gradient(135deg, var(--ac), var(--ac2));
+  --font-num: "Space Grotesk Variable", "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   color-scheme: dark;
 }
 
-/* پس‌زمینه‌ی نوری پویا در تم Spatial */
-html[data-theme=spatial] body {
-  background: var(--bg) !important;
-}
-html[data-theme=spatial] #bgfx {
-  display: block !important;
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-html[data-theme=spatial] #bgfx i {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(95px);
-  opacity: 0.42;
-  animation: spDrift 24s ease-in-out infinite alternate;
-}
-html[data-theme=spatial] #bgfx i:nth-child(1) {
-  width: 50vw; height: 50vw; top: -18vw; right: -8vw;
-  background: radial-gradient(circle, rgba(99, 132, 255, 0.65) 0%, transparent 70%);
-}
-html[data-theme=spatial] #bgfx i:nth-child(2) {
-  width: 46vw; height: 46vw; bottom: -18vw; left: -10vw;
-  background: radial-gradient(circle, rgba(45, 212, 191, 0.52) 0%, transparent 72%);
-  animation-delay: -8s;
-}
-html[data-theme=spatial] #bgfx i:nth-child(3) {
-  width: 34vw; height: 34vw; top: 36%; left: 32%;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.36) 0%, transparent 72%);
-  animation-delay: -15s;
-}
-@keyframes spDrift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  100% { transform: translate3d(3vw, -2.5vw, 0) scale(1.09); }
-}
-
-/* لایه‌بندی اصلی روی پس‌زمینه */
-header, main#view, nav#nav, #alertbar, #sbbrand, #sbfoot {
-  position: relative;
-  z-index: 2;
-}
-
-/* اعداد تراز‌شده و کدهای مونو */
-.balval, .balval-t, .todayval, .stat .v, .hero .v, .utbl td, .nbadge {
+/* ───────── پس‌زمینه: شب کهربایی + هاله‌های بنفش/فیروزه‌ای ───────── */
+html[data-theme=nova] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 560px at 86% -12%, color-mix(in srgb, #7c5cff 16%, transparent), transparent 62%),
+    radial-gradient(900px 540px at -6% 4%, color-mix(in srgb, #22d3ee 11%, transparent), transparent 60%),
+    radial-gradient(820px 620px at 50% 120%, color-mix(in srgb, var(--ac) 7%, transparent), transparent 64%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  color: var(--tx);
   font-variant-numeric: tabular-nums;
 }
-.code, code, pre, input[name=otp], .tech {
-  font-family: var(--font-mono) !important;
+html[data-theme=nova] #bgfx { opacity: 1; }
+html[data-theme=nova] #bgfx i { opacity: .34; }
+html[data-theme=nova] #bgfx i:nth-child(1) {
+  width: 56vmax; height: 56vmax; top: -24vmax; left: -18vmax; right: auto; bottom: auto;
+  background: radial-gradient(circle at center, color-mix(in srgb, #7c5cff 60%, transparent), transparent 62%);
+  animation: nvA 28s var(--ease) infinite alternate;
 }
+html[data-theme=nova] #bgfx i:nth-child(2) {
+  width: 46vmax; height: 46vmax; top: -14vmax; right: -16vmax; left: auto; bottom: auto;
+  background: radial-gradient(circle at center, color-mix(in srgb, #22d3ee 48%, transparent), transparent 62%);
+  animation: nvB 34s var(--ease) infinite alternate;
+}
+html[data-theme=nova] #bgfx i:nth-child(3) {
+  width: 42vmax; height: 42vmax; bottom: -24vmax; left: 26vmax; top: auto; right: auto;
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--ac) 26%, transparent), transparent 62%);
+  animation: nvC 40s var(--ease) infinite alternate;
+}
+@keyframes nvA { to { transform: translate3d(9vmax, 8vmax, 0) scale(1.14); } }
+@keyframes nvB { to { transform: translate3d(-8vmax, 9vmax, 0) scale(.94); } }
+@keyframes nvC { to { transform: translate3d(8vmax, -9vmax, 0) scale(1.1); } }
+html[data-theme=nova] ::selection { background: color-mix(in srgb, var(--ac) 40%, transparent); color: #0b1206; }
+html[data-theme=nova] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ac) 30%, var(--line)); border-radius: 999px; }
+html[data-theme=nova] ::-webkit-scrollbar-thumb:hover { background: var(--ac); }
+html[data-theme=nova] :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 
-/* کارت‌ها، هدر و سطوح شیشه‌ای عمیق */
-html[data-theme=spatial] .card,
-html[data-theme=spatial] .item,
-html[data-theme=spatial] .stat,
-html[data-theme=spatial] .hero,
-html[data-theme=spatial] .abar,
-html[data-theme=spatial] .banner,
-html[data-theme=spatial] .qstrip button,
-html[data-theme=spatial] .tgrid button,
-html[data-theme=spatial] .m-box,
-html[data-theme=spatial] .cmd-box,
-html[data-theme=spatial] .notif-pop,
-html[data-theme=spatial] .theme-pop {
-  background: var(--s1) !important;
-  backdrop-filter: var(--sp-blur) !important;
-  -webkit-backdrop-filter: var(--sp-blur) !important;
-  border: 1px solid var(--line) !important;
-  box-shadow: var(--sp-shadow-sm) !important;
+/* اعداد و نام‌های لاتین با فونت نمایشی */
+html[data-theme=nova] .stat strong, html[data-theme=nova] .hero .big, html[data-theme=nova] .tgt-ring .tr-txt b,
+html[data-theme=nova] .dn-ct b, html[data-theme=nova] .u-name, html[data-theme=nova] .nv-prev-name,
+html[data-theme=nova] .balval, html[data-theme=nova] .bigbal b, html[data-theme=nova] .nv-price-tag,
+html[data-theme=nova] .nv-ws-count, html[data-theme=nova] .nv-prev-rows b, html[data-theme=nova] .nv-hi-num {
+  font-family: var(--font-num);
+  letter-spacing: -.02em;
 }
-html[data-theme=spatial] .card,
-html[data-theme=spatial] .hero {
-  border-radius: var(--sp-r-xl) !important;
+html[data-theme=nova] kbd {
+  font-family: var(--font-num);
+  background: color-mix(in srgb, var(--s2) 80%, transparent);
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 7px;
+  padding: 1px 6px; font-size: 10.5px; font-weight: 700; color: var(--mu); direction: ltr;
 }
-html[data-theme=spatial] .item,
-html[data-theme=spatial] .stat,
-html[data-theme=spatial] .qstrip button,
-html[data-theme=spatial] .tgrid button {
-  border-radius: var(--sp-r-lg) !important;
-  transition: transform .2s cubic-bezier(.16,1,.3,1), border-color .2s, background .2s !important;
-}
-html[data-theme=spatial] .item:hover,
-html[data-theme=spatial] .qstrip button:hover,
-html[data-theme=spatial] .tgrid button:hover {
-  border-color: color-mix(in srgb, var(--ac) 52%, transparent) !important;
-  transform: translateY(-2px);
-}
+.nv-search-ph { display: none; }
 
-/* فیلدهای ورودی شیشه‌ای */
-html[data-theme=spatial] input:not([type=checkbox]):not([type=radio]),
-html[data-theme=spatial] select,
-html[data-theme=spatial] textarea {
-  background: rgba(7, 10, 20, 0.48) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: var(--sp-r-md) !important;
-  color: var(--tx) !important;
-  transition: border-color .18s, box-shadow .18s, background .18s !important;
+/* ═══════════════ پوسته‌ی موبایل (پیش‌فرض) ═══════════════ */
+html[data-theme=nova] header {
+  position: sticky;
+  top: calc(6px + env(safe-area-inset-top));
+  z-index: 30;
+  min-height: 56px;
+  margin: calc(6px + env(safe-area-inset-top)) 10px 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--s1) 74%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: 0 18px 44px -24px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .06);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
-html[data-theme=spatial] input:focus,
-html[data-theme=spatial] select:focus,
-html[data-theme=spatial] textarea:focus {
-  border-color: var(--ac) !important;
-  background: rgba(12, 18, 34, 0.72) !important;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac) 20%, transparent) !important;
-  outline: none !important;
+html[data-theme=nova] header h1 { gap: 10px; }
+html[data-theme=nova] header h1 #pgtitle { font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+html[data-theme=nova] header h1 #pgtitle small { font-size: 11px; }
+html[data-theme=nova] .logo {
+  border-radius: 12px;
+  background: var(--accent-grad);
+  color: var(--ac-ink);
+  box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--ac) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .45);
 }
+html[data-theme=nova] .pill {
+  min-height: 36px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--s2) 66%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  color: var(--mu);
+  font-weight: 700;
+  transition: border-color .2s, color .2s, background .2s, transform .15s;
+}
+html[data-theme=nova] button.pill:hover, html[data-theme=nova] select.pill:hover {
+  border-color: color-mix(in srgb, var(--ac) 60%, var(--line));
+  color: var(--tx);
+  background: color-mix(in srgb, var(--s2) 95%, transparent);
+  transform: translateY(-1px);
+}
+html[data-theme=nova] .pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 11%, transparent); }
+html[data-theme=nova] .pill.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 11%, transparent); }
+html[data-theme=nova] #conn::before { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); animation: nvPulse 2.4s ease-in-out infinite; }
+@keyframes nvPulse { 50% { opacity: .4; } }
+html[data-theme=nova] .theme-btn { width: 38px; height: 38px; }
+html[data-theme=nova] .theme-btn .tdot { width: 17px; height: 17px; background: var(--accent-grad); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tx) 14%, transparent), 0 0 12px color-mix(in srgb, var(--ac) 55%, transparent); }
+html[data-theme=nova] #out { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 34%, var(--line)); background: color-mix(in srgb, var(--bad) 9%, transparent); }
+html[data-theme=nova] #out:hover { background: var(--bad) !important; color: #fff !important; border-color: var(--bad) !important; }
+html[data-theme=nova] #privbtn.on { color: var(--ac); border-color: var(--ac); background: color-mix(in srgb, var(--ac) 16%, var(--s2)); }
+html[data-theme=nova] main { max-width: 720px; margin: 0 auto; padding: 14px 12px 30px; }
 
-/* دکمه‌های مدرن با هایلایت داخلی */
-html[data-theme=spatial] .btn.pri {
-  background: linear-gradient(135deg, var(--ac), var(--ac2)) !important;
-  color: var(--ac-ink) !important;
-  border: 0 !important;
-  font-weight: 800 !important;
-  box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--ac) 65%, transparent) !important;
+/* داک شیشه‌ای موبایل */
+html:not(.desk)[data-theme=nova] nav {
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px;
+  max-width: 470px;
+  margin: 0 auto;
+  padding: 6px;
+  gap: 3px;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: color-mix(in srgb, var(--s1) 72%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: 0 22px 48px -18px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .07);
 }
-html[data-theme=spatial] .btn:not(.pri):not(.bad) {
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+html:not(.desk)[data-theme=nova] nav button {
+  padding: 8px 2px 6px;
+  gap: 2px;
+  border-radius: 18px;
+  color: var(--mu);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
 }
+html:not(.desk)[data-theme=nova] nav button svg { width: 21px; height: 21px; transition: transform .22s var(--ease-spring); }
+html:not(.desk)[data-theme=nova] nav button.on {
+  color: var(--ac-ink);
+  background: var(--accent-grad);
+  box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--ac) 70%, transparent);
+  animation: none;
+}
+html:not(.desk)[data-theme=nova] nav button.on svg { color: var(--ac-ink); background: none; padding: 0; width: 21px; height: 21px; margin: 0; box-shadow: none; border-radius: 0; }
+html:not(.desk)[data-theme=nova] nav button.on::after { display: none; }
+html:not(.desk)[data-theme=nova] nav .nbadge { top: 2px; inset-inline-end: 5px; min-width: 15px; height: 15px; font-size: 9px; box-shadow: 0 0 0 2px var(--s1); }
 
-/* ───────── هدر بالای صفحه (Floating Glass Topbar) ───────── */
-html[data-theme=spatial] header {
-  background: rgba(12, 17, 32, 0.56) !important;
-  backdrop-filter: blur(28px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(175%) !important;
-  border-bottom: 1px solid var(--line) !important;
-  box-shadow: 0 8px 32px -16px rgba(0, 0, 0, 0.6) !important;
+/* ═══════════════ پوسته‌ی دسکتاپ: نوار فرمان افقی بدون سایدبار ═══════════════ */
+html.desk[data-theme=nova] body { padding: 0 0 52px; padding-inline-start: 0; }
+html.desk[data-theme=nova] #sbbrand, html.desk[data-theme=nova] #sbfoot { display: none !important; }
+html.desk[data-theme=nova] header {
+  position: fixed;
+  top: 12px; left: 16px; right: 16px;
+  z-index: 42;
+  height: 62px; min-height: 62px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: color-mix(in srgb, var(--s1) 70%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: 0 20px 46px -24px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .06);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-html[data-theme=spatial] header .pill {
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  backdrop-filter: blur(12px);
+html.desk[data-theme=nova] header h1 { gap: 11px; }
+html.desk[data-theme=nova] header h1 .logo { display: grid; width: 38px; height: 38px; border-radius: 12px; font-size: 18px; }
+html.desk[data-theme=nova] header h1 .ttl { display: block; font-size: 16px; font-weight: 800; letter-spacing: -.2px; white-space: nowrap; }
+html.desk[data-theme=nova] header h1 #pgtitle {
+  flex-direction: row; align-items: center; gap: 10px;
+  padding-inline-start: 13px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  line-height: 1.2;
 }
-html[data-theme=spatial] #cmdbtn {
-  padding-inline: 12px !important;
+html.desk[data-theme=nova] header h1 #pgtitle span { font-size: 13px; font-weight: 700; color: var(--mu); }
+html.desk[data-theme=nova] header h1 #pgtitle small { font-size: 11px; font-weight: 500; }
+html.desk[data-theme=nova] #cmdbtn { width: 208px; justify-content: flex-start; padding: 0 12px; gap: 7px; }
+html.desk[data-theme=nova] #cmdbtn .nv-search-ph {
+  display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0;
+  font-size: 12px; font-weight: 600; color: var(--mu); white-space: nowrap; overflow: hidden;
 }
+html.desk[data-theme=nova] #cmdbtn kbd { margin-inline-start: auto; }
 
-/* ───────── ناوبری دسکتاپ: سایدبار شیشه‌ای شناور (Floating Spatial Rail) ───────── */
-html.desk[data-theme=spatial] #sbbrand,
-html.desk[data-theme=spatial] nav#nav,
-html.desk[data-theme=spatial] #sbfoot {
-  background: rgba(14, 19, 36, 0.54) !important;
-  backdrop-filter: blur(30px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(175%) !important;
-  border-left: 1px solid var(--line) !important;
+/* ناوبری قرصی شناور وسط صفحه */
+html.desk[data-theme=nova] nav {
+  position: fixed;
+  inset: auto;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
+  width: auto;
+  max-width: calc(100vw - 32px);
+  height: 50px;
+  margin: 0;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
+  background: color-mix(in srgb, var(--s1) 66%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .05);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
-html.desk[data-theme=spatial] nav#nav button {
-  border-radius: 14px !important;
-  margin: 2px 8px !important;
-  width: calc(100% - 16px) !important;
-  transition: background .18s, color .18s, transform .18s !important;
-}
-html.desk[data-theme=spatial] nav#nav button.on {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 28%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent)) !important;
-  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 24px -10px color-mix(in srgb, var(--ac) 50%, transparent) !important;
-  color: #fff !important;
-}
-html.desk[data-theme=spatial] nav#nav button.on::after {
-  display: none !important;
-}
-
-/* ───────── ناوبری موبایل: داک شناور شیشه‌ای (Floating Island Dock) ───────── */
-html:not(.desk)[data-theme=spatial] nav#nav {
-  left: 10px !important;
-  right: 10px !important;
-  bottom: max(10px, env(safe-area-inset-bottom)) !important;
-  border-radius: 26px !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  background: rgba(14, 19, 36, 0.72) !important;
-  backdrop-filter: blur(30px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(190%) !important;
-  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-  padding: 6px !important;
-}
-html:not(.desk)[data-theme=spatial] nav#nav button.on {
-  border-radius: 18px !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 30%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent)) !important;
-  color: #fff !important;
-}
-html:not(.desk)[data-theme=spatial] main#view {
-  padding-bottom: 104px !important;
-}
-
-/* ───────── دکمه‌ی تغییر حالت سایدبار دسکتاپ ───────── */
-#sp-rail-btn {
-  display: none;
-}
-html.desk #sp-rail-btn {
+html.desk[data-theme=nova] nav::-webkit-scrollbar { display: none; }
+html.desk[data-theme=nova] nav .nv-sec { display: none; }
+html.desk[data-theme=nova] nav button {
+  position: relative;
+  flex: none;
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--fs-xs);
-}
-
-/* ───────── انیمیشن نرم جابه‌جایی تب‌ها ───────── */
-@keyframes spViewIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.992); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-html[data-theme=spatial] main#view.vin {
-  animation: spViewIn .28s cubic-bezier(.16, 1, .3, 1);
-}
-
-/* ───────── پشتیبانی از SortableJS هنگام کشیدن تمپلت‌ها ───────── */
-.sp-drag-ghost { opacity: 0.45 !important; border-style: dashed !important; }
-.sp-drag-chosen { transform: scale(1.015); z-index: 5; }
-</style>
-
-<style id="spatial-shell-v5">
-/* ═══════════════════════════════════════════════════════════════════════
-   SPATIAL SHELL v5 — بازطراحی ساختاری واقعی (نه صرفاً تعویض رنگ)
-   1. سایدبار جمع‌شونده (Collapsible Rail) در دسکتاپ
-   2. نوار جستجو و فرمان سریع (Command Bar) در مرکز هدر
-   3. داک شناور ۴ تبه + منوی کشویی (Bottom Sheet) در موبایل
-   4. Split Studio در تب ساخت (فرم + ستون خروجی چسبان)
-   5. Master-Detail در تب تنظیمات دسکتاپ (منوی عمودی + پنل جزئیات)
-   6. Drag & Drop واقعی در لیست تمپلت‌ها
-   ═══════════════════════════════════════════════════════════════════════ */
-
-:root {
-  --sbw-v5: 256px;
-  --sbw-rail: 76px;
-}
-
-/* ─── دکمه‌ی جمع‌کردن سایدبار (فقط دسکتاپ) ─── */
-#rail-toggle {
-  display: none;
-  width: 34px; height: 34px; border-radius: 10px;
-  border: 1px solid var(--line); background: rgba(255,255,255,0.06);
-  color: var(--tx); cursor: pointer; align-items: center; justify-content: center;
-  flex: none; padding: 0; font-size: 15px; transition: background .15s, border-color .15s;
-}
-#rail-toggle:hover { border-color: var(--ac); background: rgba(255,255,255,0.12); }
-html.desk #rail-toggle { display: inline-flex; }
-
-/* حالت سایدبار جمع‌شده (Rail Mode) */
-html.desk.rail-min { --sbw: var(--sbw-rail); }
-html.desk.rail-min #sbbrand div,
-html.desk.rail-min nav#nav .nv-sec,
-html.desk.rail-min nav#nav button .nv-txt,
-html.desk.rail-min #sbfoot .btn { font-size: 0; }
-html.desk.rail-min #sbbrand { justify-content: center; padding: 0 8px; }
-html.desk.rail-min nav#nav button { justify-content: center; padding: 0; }
-html.desk.rail-min nav#nav button svg { margin: 0; }
-html.desk.rail-min nav#nav .nbadge {
-  position: absolute; top: 4px; inset-inline-end: 6px; min-width: 16px; height: 16px; font-size: 9px;
-}
-
-/* ─── نوار فرمان مرکزی هدر (Command-First Topbar) ─── */
-#cmd-bar {
-  display: none;
-  flex: 1;
-  max-width: 420px;
-  margin-inline: auto;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  gap: 7px;
+  height: 40px;
+  min-height: 0;
+  padding: 0 17px;
+  margin: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--mu);
-  font: inherit;
-  font-size: var(--fs-xs);
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
-  transition: border-color .18s, background .18s, color .18s;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color .18s, background .18s, transform .18s var(--ease);
 }
-#cmd-bar:hover {
-  border-color: color-mix(in srgb, var(--ac) 60%, var(--line));
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--tx);
+html.desk[data-theme=nova] nav button svg { width: 18px; height: 18px; padding: 0; background: none; color: inherit; border-radius: 0; }
+html.desk[data-theme=nova] nav button:hover { color: var(--tx); background: color-mix(in srgb, var(--s2) 70%, transparent); }
+html.desk[data-theme=nova] nav button.on {
+  color: var(--ac-ink);
+  background: var(--accent-grad);
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--ac) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
+  animation: none;
 }
-#cmd-bar kbd {
-  font-size: 10px; padding: 1px 6px; border-radius: 6px;
-  background: rgba(255,255,255,0.08); border: 1px solid var(--line);
+html.desk[data-theme=nova] nav button.on svg { color: var(--ac-ink); background: none; }
+html.desk[data-theme=nova] nav button.on::after { display: none; }
+html.desk[data-theme=nova] nav .nbadge { position: static; margin: 0; margin-inline-start: 2px; min-width: 18px; height: 18px; font-size: 10px; line-height: 1; box-shadow: none; }
+@media (max-width: 1360px) {
+  html.desk[data-theme=nova] header h1 .ttl { display: none; }
+  html.desk[data-theme=nova] #cmdbtn { width: 170px; }
 }
-html.desk #cmd-bar { display: inline-flex; }
-html.desk #cmdbtn { display: none; }
+@media (max-width: 1220px) {
+  html.desk[data-theme=nova] nav button { font-size: 0; gap: 0; padding: 0 12px; }
+  html.desk[data-theme=nova] nav .nbadge { position: absolute; top: 2px; inset-inline-end: 4px; min-width: 15px; height: 15px; font-size: 9px; }
+  html.desk[data-theme=nova] #cmdbtn { width: 42px; padding: 0; justify-content: center; }
+  html.desk[data-theme=nova] #cmdbtn .nv-search-ph { display: none; }
+}
+html.desk[data-theme=nova] main { max-width: 1400px; margin: 0 auto; padding: 154px 28px 56px; }
+html.desk[data-theme=nova] #alertbar { max-width: 1400px; margin: 0 auto; padding: 150px 28px 0; }
+html.desk[data-theme=nova] #alertbar:not(:empty) + main { padding-top: 16px; }
 
-/* ─── موبایل: داک شناور ۴ تبه + دکمه بیشتر (Bottom Sheet) ─── */
-html:not(.desk) nav#nav {
-  display: grid !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-  gap: 4px !important;
+/* ═══════════════ کارت‌ها و کنترل‌های پایه ═══════════════ */
+html[data-theme=nova] .card {
+  position: relative;
+  background-color: var(--s1);
+  background-image: radial-gradient(420px circle at 100% 0%, color-mix(in srgb, var(--ac) 7%, transparent), transparent 68%);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  border-radius: var(--r);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), var(--shadow-sm);
+  transition: border-color .25s var(--ease), box-shadow .25s var(--ease);
 }
-html:not(.desk) nav#nav .nv-sec,
-html:not(.desk) nav#nav button[data-k="tools"],
-html:not(.desk) nav#nav button[data-k="tpl"],
-html:not(.desk) nav#nav button[data-k="set"] {
-  display: none !important;
+html[data-theme=nova] .card:hover { border-color: color-mix(in srgb, var(--ac) 28%, var(--line)); }
+html[data-theme=nova] .card h2, html[data-theme=nova] .sec h2 { font-size: var(--fs-md); font-weight: 800; gap: 9px; margin-bottom: 14px; letter-spacing: -.1px; }
+html[data-theme=nova] .card h2::before, html[data-theme=nova] .sec h2::before {
+  display: inline-block !important;
+  content: "";
+  width: 16px; height: 4px;
+  border-radius: 99px;
+  background: var(--accent-grad);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ac) 70%, transparent);
+  flex: none;
 }
-html:not(.desk) nav#nav button#more-sheet-btn {
-  display: flex !important;
+html[data-theme=nova] .item {
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--s1) 94%, var(--tx) 3%), var(--s1));
+  border-radius: 18px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+  transition: border-color .2s, box-shadow .2s, transform .2s var(--ease);
 }
-html.desk nav#nav button#more-sheet-btn {
-  display: none !important;
-}
+html[data-theme=nova] .item:hover { border-color: color-mix(in srgb, var(--ac) 38%, var(--line)); }
+html[data-theme=nova] .item[open] { border-color: color-mix(in srgb, var(--ac) 48%, var(--line)); }
+html[data-theme=nova] .item > summary, html[data-theme=nova] .item > .head { padding: 13px 16px; min-height: 54px; }
+html[data-theme=nova] .item .body { padding: 4px 16px 16px; border-top: 1px dashed color-mix(in srgb, var(--line) 75%, transparent); }
 
-/* Bottom Sheet برای تب‌های بیشتر در موبایل */
-#mob-sheet-back {
-  position: fixed; inset: 0; z-index: 68;
-  background: rgba(3, 6, 14, 0.62);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex; align-items: flex-end; justify-content: center;
-  animation: mfade .16s ease-out;
+html[data-theme=nova] .btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  background: color-mix(in srgb, var(--s2) 80%, transparent);
+  font-weight: 700;
+  transition: transform .15s var(--ease), border-color .2s, background .2s, box-shadow .2s, filter .2s;
 }
-#mob-sheet {
-  width: 100%; max-width: 520px;
-  background: rgba(16, 22, 40, 0.92);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  border-radius: 26px 26px 0 0;
-  padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
-  box-shadow: 0 -16px 48px rgba(0,0,0,0.55);
-  animation: mup .22s cubic-bezier(.16, 1, .3, 1);
+html[data-theme=nova] .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ac) 55%, var(--line)); background: color-mix(in srgb, var(--ac) 10%, var(--s2)); transform: translateY(-1px); }
+html[data-theme=nova] .btn:active:not(:disabled) { transform: scale(.97); }
+html[data-theme=nova] .btn.pri {
+  background: var(--accent-grad);
+  border-color: transparent;
+  color: var(--ac-ink);
+  box-shadow: 0 12px 26px -12px color-mix(in srgb, var(--ac) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
 }
-#mob-sheet .sh-handle {
-  width: 42px; height: 4px; border-radius: 99px;
-  background: rgba(255,255,255,0.22); margin: 0 auto 14px;
-}
-#mob-sheet .sh-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-}
-#mob-sheet .sh-item {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 16px 8px; border-radius: 18px;
-  border: 1px solid var(--line); background: rgba(255,255,255,0.05);
-  color: var(--tx); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
-}
-#mob-sheet .sh-item:active { transform: scale(.97); }
-#mob-sheet .sh-item.on {
-  border-color: var(--ac);
-  background: color-mix(in srgb, var(--ac) 20%, transparent);
-}
-#mob-sheet .sh-item span { font-size: 22px; }
+html[data-theme=nova] .btn.pri:hover:not(:disabled) { background: var(--accent-grad); filter: brightness(1.06) saturate(1.05); transform: translateY(-1px); }
+html[data-theme=nova] .btn.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--s2)); border-color: color-mix(in srgb, var(--bad) 38%, var(--line)); }
+html[data-theme=nova] .btn.bad:hover:not(:disabled) { background: var(--bad); color: #fff; border-color: var(--bad); }
+html[data-theme=nova] .btn.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, var(--s2)); border-color: color-mix(in srgb, var(--ok) 38%, var(--line)); }
+html[data-theme=nova] .btn.ok:hover:not(:disabled) { background: var(--ok); color: #04140c; border-color: var(--ok); }
+html[data-theme=nova] .btn.ghost { background: transparent; border-color: transparent; }
+html[data-theme=nova] .btn.sm { min-height: 36px; padding: 0 13px; border-radius: 999px; }
+html[data-theme=nova] .btn.lg { min-height: 54px; border-radius: 999px; font-size: var(--fs-lg); }
+html[data-theme=nova] .item .btn { border-radius: 999px; }
 
-/* ─── تب ساخت: چیدمان دو ستونه (Split Studio) در دسکتاپ ─── */
-.create-studio {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  align-items: start;
+html[data-theme=nova] input:not([type=checkbox]):not([type=radio]), html[data-theme=nova] select, html[data-theme=nova] textarea {
+  background: color-mix(in srgb, var(--s0) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  border-radius: var(--rad);
+  padding: 10px 14px;
+  min-height: 46px;
+  transition: border-color .2s, box-shadow .2s, background .2s;
 }
-html.desk .create-studio {
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 18px;
-}
-html.desk .create-studio .studio-side {
-  position: sticky;
-  top: 82px;
-}
-.studio-placeholder {
-  border: 1px dashed var(--line);
-  border-radius: var(--sp-r-xl, 22px);
-  padding: 28px 18px;
-  text-align: center;
-  color: var(--mu);
-  background: rgba(255, 255, 255, 0.025);
-}
-.studio-placeholder b { display: block; color: var(--tx); margin: 8px 0 4px; font-size: var(--fs-md); }
-.studio-placeholder p { margin: 0; font-size: var(--fs-xs); line-height: 1.7; }
+html[data-theme=nova] input:not([type=checkbox]):not([type=radio]):hover, html[data-theme=nova] select:hover, html[data-theme=nova] textarea:hover { border-color: color-mix(in srgb, var(--ac) 42%, var(--line)); }
+html[data-theme=nova] input:focus, html[data-theme=nova] select:focus, html[data-theme=nova] textarea:focus { border-color: var(--ac); box-shadow: var(--ring); background: var(--s0); outline: 0; }
+html[data-theme=nova] input::placeholder, html[data-theme=nova] textarea::placeholder { color: color-mix(in srgb, var(--mu) 70%, transparent); }
+html[data-theme=nova] .item input, html[data-theme=nova] .item select { border-radius: 12px; min-height: 40px; }
+html[data-theme=nova] label { font-weight: 600; }
 
-/* ─── تب تنظیمات: Master-Detail در دسکتاپ ─── */
-.set-layout {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+html[data-theme=nova] .chip {
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--s1) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  font-weight: 700;
+  transition: border-color .2s, color .2s, background .2s, transform .15s;
 }
-.set-nav {
-  display: none;
+html[data-theme=nova] .chip:hover { border-color: color-mix(in srgb, var(--ac) 55%, var(--line)); color: var(--tx); background: color-mix(in srgb, var(--ac) 7%, var(--s1)); transform: translateY(-1px); }
+html[data-theme=nova] .chip.on, html[data-theme=nova] .seg button.on {
+  color: var(--ac-ink);
+  background: var(--accent-grad);
+  border-color: transparent;
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--ac) 70%, transparent);
 }
-html.desk .set-layout {
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-html.desk .set-nav {
-  display: flex;
-  flex-direction: column;
+html[data-theme=nova] .seg {
+  background: color-mix(in srgb, var(--s0) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  border-radius: 999px;
+  padding: 4px;
   gap: 3px;
-  position: sticky;
-  top: 82px;
-  max-height: calc(100vh - 104px);
-  overflow-y: auto;
-  padding: 10px;
-  border-radius: 20px;
-  border: 1px solid var(--line);
-  background: var(--s1);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
 }
-html.desk .set-nav .sn-grp {
-  font-size: 11px; font-weight: 800; color: var(--mu);
-  padding: 10px 8px 4px;
-}
-html.desk .set-nav .sn-grp:first-child { padding-top: 2px; }
-html.desk .set-nav button {
-  display: flex; align-items: center; gap: 9px;
-  width: 100%; border: 0; background: transparent; color: var(--tx);
-  font: inherit; font-size: var(--fs-xs); font-weight: 600;
-  padding: 9px 10px; border-radius: 12px; cursor: pointer; text-align: start;
-  transition: background .15s, color .15s;
-}
-html.desk .set-nav button:hover { background: rgba(255,255,255,0.07); }
-html.desk .set-nav button.on {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 28%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent));
-  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent);
-  color: #fff;
-}
-html.desk .set-nav button i { font-style: normal; font-size: 15px; width: 20px; text-align: center; }
+html[data-theme=nova] .seg button { border-radius: 999px; padding: 9px 6px; font-weight: 700; }
+html[data-theme=nova] .seg button:not(.on):hover { background: color-mix(in srgb, var(--s2) 78%, transparent); }
 
-/* در دسکتاپ داخل Master-Detail، گروه و تیتر آکاردئون غیرضروری پنهان می‌شود */
-html.desk .set-content > .grp { display: none; }
-html.desk .set-content > details.acc { display: none; }
-html.desk .set-content > details.acc.md-active { display: block; border-radius: 22px; }
-html.desk .set-content > details.acc.md-active > summary {
-  pointer-events: none; cursor: default; border-bottom: 1px solid var(--line);
+/* ═══════════════ داشبورد بنتو ═══════════════ */
+html[data-theme=nova] .nv-bento { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme=nova] .nv-bento > * { margin-bottom: 0 !important; min-width: 0; }
+html[data-theme=nova] .nv-bento > .dash-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 2px 2px 4px;
 }
-html.desk .set-content > details.acc.md-active > summary::after { display: none; }
+html[data-theme=nova] .nv-bento > .dash-head h2 { font-size: clamp(22px, 3vw, 30px); letter-spacing: -.6px; }
+html[data-theme=nova] .nv-bento > .dash-head p { color: var(--mu); font-size: var(--fs-sm); }
+html[data-theme=nova] .nv-bento > .dash-head .seg { margin: 0; display: inline-grid; grid-auto-flow: column; grid-auto-columns: auto; }
+html[data-theme=nova] .nv-bento > .dash-head .seg button { padding: 9px 18px; }
+html[data-theme=nova] .nv-bento > .dash-head .nv-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+html[data-theme=nova] .nv-bento .nv-head-actions .chip { padding: 9px 14px; }
+html[data-theme=nova] .nv-bento [data-z=extra]:empty { display: none; }
+@media (min-width: 1024px) {
+  html.desk[data-theme=nova] .nv-bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  html.desk[data-theme=nova] .nv-bento > .dash-head { grid-column: 1 / -1; }
+  html.desk[data-theme=nova] .nv-bento.ana [data-z=target] { grid-column: span 5; }
+  html.desk[data-theme=nova] .nv-bento.ana [data-z=trend] { grid-column: span 7; }
+  html.desk[data-theme=nova] .nv-bento.ana [data-z=donut] { grid-column: span 5; }
+  html.desk[data-theme=nova] .nv-bento.ana [data-z=checker] { grid-column: span 7; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=pause] { grid-column: 1 / -1; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=sales] { grid-column: span 5; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=stats] { grid-column: span 7; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=quick] { grid-column: 1 / -1; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=svc] { grid-column: span 4; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=sys] { grid-column: span 4; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=report] { grid-column: span 4; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=ops] { grid-column: span 6; }
+  html.desk[data-theme=nova] .nv-bento.home [data-z=extra] { grid-column: span 6; }
+}
 
-/* ─── Drag handle برای SortableJS در تمپلت‌ها ─── */
-.tpo .drag-h {
-  cursor: grab; color: var(--mu); font-size: 15px; padding: 0 6px; user-select: none;
+/* اجزای داشبورد */
+html[data-theme=nova] .hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 22px;
+  margin-bottom: 0;
+  border: 1px solid color-mix(in srgb, var(--ac) 30%, var(--line));
+  background:
+    radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--ac) 30%, transparent), transparent 56%),
+    radial-gradient(100% 120% at 0% 100%, color-mix(in srgb, #7c5cff 26%, transparent), transparent 58%),
+    linear-gradient(150deg, var(--s1), var(--s0));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 28px 54px -30px color-mix(in srgb, var(--ac) 40%, transparent);
 }
-.tpo .drag-h:active { cursor: grabbing; }
+html[data-theme=nova] .hero::before {
+  content: ""; position: absolute; inset-inline-start: -40px; top: -46px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ac) 30%, transparent), transparent 66%); pointer-events: none;
+}
+html[data-theme=nova] .hero > * { position: relative; z-index: 1; }
+html[data-theme=nova] .hero .lb { color: color-mix(in srgb, var(--tx) 82%, var(--mu)); font-weight: 700; }
+html[data-theme=nova] .hero .big { font-size: clamp(28px, 4.4vw, 44px); font-weight: 700; letter-spacing: -1.2px; margin: 6px 0 12px; }
+html[data-theme=nova] .hero .mini { gap: 8px; }
+html[data-theme=nova] .hero .mini div { background: color-mix(in srgb, var(--s0) 60%, transparent); border: 1px solid color-mix(in srgb, var(--line) 68%, transparent); border-radius: 14px; padding: 10px 6px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+html[data-theme=nova] .stat { gap: 10px; margin-bottom: 0; }
+html[data-theme=nova] .stat div {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--s2) 60%, var(--s0)), var(--s0));
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 18px;
+  padding: 14px 14px 12px;
+  transition: border-color .2s, transform .2s var(--ease);
+}
+html[data-theme=nova] .stat div::before { display: none; }
+html[data-theme=nova] .stat div:hover { border-color: color-mix(in srgb, var(--c, var(--ac)) 45%, var(--line)); transform: translateY(-2px); }
+html[data-theme=nova] .stat span { font-size: 11.5px; font-weight: 600; }
+html[data-theme=nova] .stat strong { font-size: clamp(22px, 3vw, 30px); font-weight: 600; line-height: 1.2; margin-top: 3px; }
+html[data-theme=nova] .stat div.wide { background: linear-gradient(120deg, color-mix(in srgb, var(--ac) 20%, var(--s1)), color-mix(in srgb, var(--ac2) 8%, var(--s1)) 60%, var(--s1)); border-color: color-mix(in srgb, var(--ac) 40%, var(--line)); }
+html[data-theme=nova] .qa { grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 0; }
+html[data-theme=nova] .qa button {
+  border-radius: 20px; padding: 15px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--s1) 90%, var(--ac) 4%), var(--s1));
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
+}
+html[data-theme=nova] .qa button:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c, var(--ac)) 55%, var(--line)); box-shadow: 0 18px 34px -20px color-mix(in srgb, var(--c, var(--ac)) 55%, transparent); }
+html[data-theme=nova] .qa i { border-radius: 14px; background: color-mix(in srgb, var(--c, var(--ac)) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ac)) 32%, transparent); }
+html[data-theme=nova] .tgt-ring .tr-fg { stroke-width: 9; }
+html[data-theme=nova] .bar { height: 8px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--tx) 9%, transparent); }
+html[data-theme=nova] .bar i { border-radius: 999px; background: var(--accent-grad); }
+html[data-theme=nova] .chk-row { border-radius: 14px; background: color-mix(in srgb, var(--s0) 78%, transparent); border-color: color-mix(in srgb, var(--line) 72%, transparent); }
+html[data-theme=nova] .bw div, html[data-theme=nova] .dn-lg div { border-radius: 14px; background: color-mix(in srgb, var(--s0) 76%, transparent); }
+html[data-theme=nova] .empty { border-radius: 22px; background: color-mix(in srgb, var(--s0) 55%, transparent); }
+html[data-theme=nova] .skel i { border-radius: 20px; background: linear-gradient(100deg, var(--s1) 30%, var(--s2) 50%, var(--s1) 70%); background-size: 200% 100%; border: 0; opacity: 1; animation: nvShimmer 1.5s linear infinite; }
+@keyframes nvShimmer { to { background-position: -200% 0; } }
+html[data-theme=nova] .pausebar { border-radius: 16px; }
+html[data-theme=nova] .qstrip { gap: 8px; margin-bottom: 14px; }
+html[data-theme=nova] .qstrip button { border-radius: 16px; background: color-mix(in srgb, var(--s0) 70%, transparent); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); min-height: 62px; transition: transform .18s, border-color .2s; }
+html[data-theme=nova] .qstrip button:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); }
+
+/* ═══════════════ میزکار کاربران ═══════════════ */
+html[data-theme=nova] .nv-workspace { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme=nova] .nv-ws-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 2px 2px 0; }
+html[data-theme=nova] .nv-ws-title h2 { font-size: clamp(22px, 3vw, 30px); font-weight: 800; letter-spacing: -.6px; line-height: 1.25; }
+html[data-theme=nova] .nv-ws-title p { font-size: var(--fs-sm); color: var(--mu); }
+html[data-theme=nova] .nv-ws-count { display: inline-flex; align-items: center; }
+html[data-theme=nova] .nv-ws-count .hint, html[data-theme=nova] .nv-ws-count .err {
+  margin: 0; padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, var(--ac) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ac) 34%, transparent);
+  color: var(--ac);
+}
+html[data-theme=nova] .nv-ws-count .err { background: color-mix(in srgb, var(--bad) 10%, transparent); border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad); }
+html[data-theme=nova] .nv-ws-tools {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px; border-radius: 22px;
+  background: color-mix(in srgb, var(--s1) 74%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme=nova] .nv-ws-tools .sbox { flex: 1; min-width: 220px; margin: 0; }
+html[data-theme=nova] .nv-ws-tools .sbox input { min-height: 44px; border-radius: 14px; padding-inline-start: 14px; padding-inline-end: 46px; background: color-mix(in srgb, var(--s0) 70%, transparent); }
+html[data-theme=nova] .nv-ws-tools .sbox .clr { inset-inline-start: auto; inset-inline-end: 5px; width: 34px; height: 34px; border-radius: 11px; }
+html[data-theme=nova] .nv-ws-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+html[data-theme=nova] .nv-ws-filters { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+html[data-theme=nova] .nv-ws-filters::-webkit-scrollbar { display: none; }
+html[data-theme=nova] .nv-ws-filters .chip { flex: none; padding: 7px 13px; font-size: 12px; }
+html[data-theme=nova] .nv-ws-list { min-width: 0; }
+html[data-theme=nova] .nv-ws-list details.item > summary { gap: 10px; }
+html[data-theme=nova] .nv-ava {
+  width: 38px; height: 38px; flex: none; border-radius: 13px;
+  display: grid; place-items: center;
+  font-family: var(--font-num); font-size: 15px; font-weight: 700;
+  color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, var(--s2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 28%, transparent);
+}
+html[data-theme=nova] .nv-ws-list details.item.s-on_hold .nv-ava { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--s2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent); }
+html[data-theme=nova] .nv-ws-list details.item.s-limited .nv-ava, html[data-theme=nova] .nv-ws-list details.item.s-expired .nv-ava { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--s2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 30%, transparent); }
+html[data-theme=nova] .nv-ws-list details.item.s-disabled .nv-ava { color: var(--mu); background: color-mix(in srgb, var(--s2) 70%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+html[data-theme=nova] .nv-ws-list details.item { border-radius: 18px; }
+html[data-theme=nova] .nv-ws-list .utbl-wrap { border-radius: 22px; border: 1px solid color-mix(in srgb, var(--line) 82%, transparent); background: var(--s1); box-shadow: var(--shadow-sm); }
+html[data-theme=nova] .utbl th { background: color-mix(in srgb, var(--s0) 76%, transparent); border-bottom: 1px solid var(--line); font-weight: 700; font-size: 11.5px; padding: 12px 14px; }
+html[data-theme=nova] .utbl td { border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); padding: 12px 14px; }
+html[data-theme=nova] .utbl tbody tr:hover { background: color-mix(in srgb, var(--ac) 7%, var(--s1)); }
+html[data-theme=nova] .utbl td b { font-family: var(--font-num); letter-spacing: .01em; }
+html[data-theme=nova] .pager button { border-radius: 999px; background: color-mix(in srgb, var(--s1) 82%, transparent); }
+html[data-theme=nova] .pager button.on { color: var(--ac-ink); background: var(--accent-grad); border-color: transparent; }
+html[data-theme=nova] .bulkbar { border-radius: 20px; background: color-mix(in srgb, var(--s1) 88%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid color-mix(in srgb, var(--ac) 50%, var(--line)); box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .9); }
+
+/* ═══════════════ مرکز تنظیمات دوپنلی ═══════════════ */
+html[data-theme=nova] .nv-set { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme=nova] .nv-set-nav {
+  border-radius: 22px; padding: 10px;
+  background: color-mix(in srgb, var(--s1) 76%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+html[data-theme=nova] .nv-set-search input { width: 100%; min-height: 42px; border-radius: 999px; padding: 8px 16px; font-size: 12.5px; background: color-mix(in srgb, var(--s0) 75%, transparent); }
+html[data-theme=nova] .nv-set-grp { font-size: 11px; font-weight: 800; color: var(--mu); margin: 14px 8px 6px; letter-spacing: .2px; }
+html[data-theme=nova] .nv-set-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 14px; background: transparent;
+  color: var(--tx); font: inherit; text-align: start; cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+html[data-theme=nova] .nv-set-item:hover { background: color-mix(in srgb, var(--s2) 62%, transparent); }
+html[data-theme=nova] .nv-set-item.on { background: color-mix(in srgb, var(--ac) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 40%, transparent); }
+html[data-theme=nova] .nv-si-ic {
+  width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--s2) 68%, transparent); font-size: 16px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+}
+html[data-theme=nova] .nv-set-item.on .nv-si-ic { background: var(--accent-grad); color: var(--ac-ink); box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--ac) 70%, transparent); }
+html[data-theme=nova] .nv-si-tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+html[data-theme=nova] .nv-si-tx b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme=nova] .nv-si-tx small { font-size: 11px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+html[data-theme=nova] .nv-set-item.nv-hide { display: none; }
+html[data-theme=nova] .nv-set-grp.nv-hide { display: none; }
+html[data-theme=nova] .nv-set-empty { padding: 10px 8px; font-size: 12px; color: var(--mu); }
+html[data-theme=nova] .nv-set-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+html[data-theme=nova] .nv-set-head { display: flex; align-items: center; gap: 12px; padding: 2px 4px 0; }
+html[data-theme=nova] .nv-sh-ic {
+  width: 46px; height: 46px; flex: none; border-radius: 15px; display: grid; place-items: center; font-size: 22px;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--ac) 24%, transparent), color-mix(in srgb, var(--ac2) 12%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 34%, transparent);
+}
+html[data-theme=nova] .nv-sh-tx b { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.3px; line-height: 1.3; }
+html[data-theme=nova] .nv-sh-tx small { display: block; font-size: 12px; color: var(--mu); }
+html[data-theme=nova] .nv-set-main > details.acc { display: none; }
+html[data-theme=nova] .nv-set-main > details.acc.nv-on {
+  display: block; margin: 0; padding: 20px; border-radius: 24px;
+  background: var(--s1); border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), var(--shadow-sm);
+}
+html[data-theme=nova] .nv-set-main > details.acc > summary { display: none; }
+html[data-theme=nova] .nv-set-main > details.acc > .body { border: 0; padding: 0; background: none; }
+html[data-theme=nova] .nv-set-main > details.acc > .body > .card { background: var(--s0); border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: none; margin-bottom: 10px; }
+html.desk[data-theme=nova] .nv-set { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 20px; align-items: start; }
+html.desk[data-theme=nova] .nv-set-nav { position: sticky; top: 152px; max-height: calc(100vh - 176px); overflow-y: auto; scrollbar-width: thin; }
+html.desk[data-theme=nova] .nv-set-main > details.acc.nv-on { padding: 24px; }
+html:not(.desk)[data-theme=nova] .nv-set-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+html:not(.desk)[data-theme=nova] .nv-set-list::-webkit-scrollbar { display: none; }
+html:not(.desk)[data-theme=nova] .nv-set-grp { display: none; }
+html:not(.desk)[data-theme=nova] .nv-set-item { width: auto; flex: none; flex-direction: column; gap: 5px; padding: 8px 10px; min-width: 74px; text-align: center; }
+html:not(.desk)[data-theme=nova] .nv-si-tx small { display: none; }
+html:not(.desk)[data-theme=nova] .nv-si-tx b { font-size: 11px; max-width: 78px; }
+html:not(.desk)[data-theme=nova] .nv-set-main > details.acc.nv-on { padding: 14px; border-radius: 22px; }
+
+/* ═══════════════ استودیو ساخت اکانت ═══════════════ */
+html[data-theme=nova] .nv-studio-card { padding: 20px; }
+html[data-theme=nova] .nv-studio-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+html[data-theme=nova] .nv-studio-top h2 { margin: 0; font-size: 20px; letter-spacing: -.3px; }
+html[data-theme=nova] .nv-studio-top .chips { margin: 0; padding: 4px; gap: 4px; border-radius: 999px; background: var(--s0); border: 1px solid color-mix(in srgb, var(--line) 84%, transparent); }
+html[data-theme=nova] .nv-studio-top .qstrip { margin: 0; flex-basis: 100%; }
+html[data-theme=nova] .nv-studio-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+html[data-theme=nova] .nv-form-col { min-width: 0; }
+html[data-theme=nova] .nv-preview-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1100px) {
+  html.desk[data-theme=nova] .nv-studio-grid { grid-template-columns: minmax(0, 1.3fr) minmax(320px, .7fr); align-items: start; }
+  html.desk[data-theme=nova] .nv-preview-col { position: sticky; top: 152px; }
+}
+html[data-theme=nova] .nv-prev-card {
+  position: relative; overflow: hidden;
+  border-radius: 24px; padding: 20px;
+  background:
+    radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--ac) 26%, transparent), transparent 55%),
+    radial-gradient(100% 120% at 0% 100%, color-mix(in srgb, #7c5cff 24%, transparent), transparent 58%),
+    linear-gradient(150deg, var(--s1), var(--s0));
+  border: 1px solid color-mix(in srgb, var(--ac) 36%, var(--line));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 26px 50px -30px color-mix(in srgb, var(--ac) 36%, transparent);
+}
+html[data-theme=nova] .nv-prev-card > * { position: relative; z-index: 1; }
+html[data-theme=nova] .nv-prev-kicker { font-size: 11px; font-weight: 700; color: var(--mu); letter-spacing: .2px; display: flex; align-items: center; gap: 6px; }
+html[data-theme=nova] .nv-prev-kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-grad); box-shadow: 0 0 10px var(--ac); }
+html[data-theme=nova] .nv-prev-name { display: block; font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.5px; margin: 8px 0 10px; overflow-wrap: anywhere; }
+html[data-theme=nova] .nv-prev-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+html[data-theme=nova] .nv-prev-badges span {
+  font-size: 11px; font-weight: 700; padding: 4px 11px; border-radius: 999px;
+  background: color-mix(in srgb, var(--s2) 60%, transparent); color: var(--tx);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+html[data-theme=nova] .nv-prev-badges span:first-child { background: var(--accent-grad); color: var(--ac-ink); border-color: transparent; }
+html[data-theme=nova] .nv-prev-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+html[data-theme=nova] .nv-prev-rows div { background: color-mix(in srgb, var(--s0) 62%, transparent); border: 1px solid color-mix(in srgb, var(--line) 68%, transparent); border-radius: 14px; padding: 9px 11px; min-width: 0; }
+html[data-theme=nova] .nv-prev-rows span { display: block; font-size: 10.5px; color: var(--mu); font-weight: 600; }
+html[data-theme=nova] .nv-prev-rows b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme=nova] .nv-prev-rows .nv-wide { grid-column: 1 / -1; }
+html[data-theme=nova] .nv-live-note { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--s0) 62%, transparent); border: 1px dashed color-mix(in srgb, var(--line) 80%, transparent); font-size: 11.5px; color: var(--mu); line-height: 1.8; }
+html[data-theme=nova] .nv-live-note .hint { margin: 0; font-size: 11.5px; color: var(--mu); }
+html[data-theme=nova] .nv-live-note .hint + .hint { margin-top: 2px; }
+
+/* ویترین تمپلت‌ها (کارت‌های قیمت) */
+html[data-theme=nova] .nv-pgroup { margin-bottom: 18px; }
+html[data-theme=nova] .nv-pgroup > .mhd { font-size: 13px; font-weight: 800; color: var(--mu); margin: 4px 2px 10px; letter-spacing: .2px; }
+html[data-theme=nova] .nv-pricing { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 760px) { html[data-theme=nova] .nv-pricing { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { html.desk[data-theme=nova] .nv-pricing { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html[data-theme=nova] .nv-pricing > details.item {
+  margin: 0; border-radius: 20px; overflow: hidden;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--s2) 55%, var(--s1)), var(--s1));
+  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
+}
+html[data-theme=nova] .nv-pricing > details.item:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--ac) 46%, var(--line)); box-shadow: 0 20px 36px -22px color-mix(in srgb, var(--ac) 45%, transparent); }
+html[data-theme=nova] .nv-pricing > details.item[open] { border-color: color-mix(in srgb, var(--ac) 60%, var(--line)); }
+html[data-theme=nova] .nv-pricing > details.item > summary { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; min-height: 0; }
+html[data-theme=nova] .nv-pricing > details.item > summary::after { position: absolute; top: 16px; inset-inline-start: 16px; margin: 0; }
+html[data-theme=nova] .nv-pricing > details.item > summary { position: relative; }
+html[data-theme=nova] .nv-pricing .nm { font-size: 15px; font-weight: 800; white-space: normal; }
+html[data-theme=nova] .nv-pricing .sub { font-size: 11.5px; direction: ltr; text-align: right; font-family: var(--font-num); color: var(--mu); }
+html[data-theme=nova] .nv-pricing .nv-price-tag { margin-top: 8px; font-size: 20px; font-weight: 700; color: var(--ac); }
+html[data-theme=nova] .nv-pricing .nv-price-tag small { font-size: 11px; color: var(--mu); font-weight: 600; margin-inline-start: 4px; font-family: var(--font); }
+html[data-theme=nova] .nv-pricing .nv-price-free { color: var(--mu); font-size: 13px; font-weight: 600; margin-top: 8px; }
+
+/* لانچر ابزارها */
+html[data-theme=nova] .nv-tools-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+html[data-theme=nova] .nv-tools-grid > .card { margin-bottom: 0; }
+@media (min-width: 900px) { html.desk[data-theme=nova] .nv-tools-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html[data-theme=nova] #t-ops { background-image: radial-gradient(70% 90% at 100% 0%, color-mix(in srgb, var(--ac) 12%, transparent), transparent 60%), radial-gradient(60% 80% at 0% 100%, color-mix(in srgb, #7c5cff 12%, transparent), transparent 62%); }
+html[data-theme=nova] .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 900px) { html.desk[data-theme=nova] .tgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; } }
+html[data-theme=nova] .tgrid button {
+  min-height: 112px; padding: 15px; border-radius: 18px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--s2) 50%, var(--s1)), var(--s1));
+  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+  transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
+}
+html[data-theme=nova] .tgrid button:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); box-shadow: 0 18px 34px -22px color-mix(in srgb, var(--ac) 40%, transparent); }
+html[data-theme=nova] .tgrid button span { font-size: 24px; }
+html[data-theme=nova] .tgrid button b { font-size: 13.5px; }
+html[data-theme=nova] .tres .ln { border-top-color: color-mix(in srgb, var(--line) 65%, transparent); }
+html[data-theme=nova] .sw { border-top-color: color-mix(in srgb, var(--line) 65%, transparent); }
+
+/* فروشگاه */
+html[data-theme=nova] .nv-shop-head { background-image: radial-gradient(70% 90% at 100% 0%, color-mix(in srgb, var(--ac) 12%, transparent), transparent 60%), radial-gradient(60% 80% at 0% 100%, color-mix(in srgb, #7c5cff 12%, transparent), transparent 62%); }
+html[data-theme=nova] .nv-shop-seg { position: sticky; top: 142px; z-index: 5; margin: 0 0 14px; }
+@media (max-width: 1023px) { html[data-theme=nova] .nv-shop-seg { position: static; } }
+html[data-theme=nova] .nv-shop-body { background: var(--s1); border: 1px solid color-mix(in srgb, var(--line) 84%, transparent); border-radius: 24px; padding: 18px; box-shadow: var(--shadow-sm); }
+html[data-theme=nova] .nv-shop-body input[type=search] { border-radius: 999px; min-height: 44px; padding-inline: 16px; }
+
+/* ═══════════════ مودال، توست، پاپ‌اوورها ═══════════════ */
+html[data-theme=nova] .m-back { background: rgba(3, 4, 10, .74); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+html[data-theme=nova] .m-box {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--s1) 95%, var(--ac) 4%), var(--s1));
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  border-radius: 26px;
+  padding: 22px 20px 18px;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+html[data-theme=nova] .m-box h3 { font-size: var(--fs-lg); font-weight: 800; margin-bottom: 10px; }
+html[data-theme=nova] .m-acts { gap: 10px; margin-top: 16px; }
+@media (max-width: 640px) { html[data-theme=nova] .m-box { border-radius: 26px 26px 0 0; } }
+html[data-theme=nova] .toast {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--s2) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  padding: 12px 16px;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 22px 44px -18px rgba(0, 0, 0, .85);
+}
+html[data-theme=nova] .toast::before { background: var(--accent-grad); box-shadow: 0 0 10px var(--ac); }
+html[data-theme=nova] .toast.ok::before { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+html[data-theme=nova] .toast.bad::before { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+html[data-theme=nova] .theme-pop, html[data-theme=nova] .notif-pop {
+  top: calc(74px + env(safe-area-inset-top));
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--s1) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, .9);
+}
+html.desk[data-theme=nova] .theme-pop, html.desk[data-theme=nova] .notif-pop { top: 86px; }
+html[data-theme=nova] .theme-pop { width: min(344px, calc(100vw - 28px)); padding: 12px; }
+html[data-theme=nova] .theme-grid { gap: 9px; }
+html[data-theme=nova] .theme-card { border-radius: 16px; background: color-mix(in srgb, var(--s0) 80%, transparent); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); padding: 7px 7px 8px; }
+html[data-theme=nova] .theme-card:hover { border-color: color-mix(in srgb, var(--ac) 55%, var(--line)); }
+html[data-theme=nova] .theme-card.on { border-color: var(--ac); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 30%, transparent), 0 12px 24px -14px color-mix(in srgb, var(--ac) 55%, transparent); }
+html[data-theme=nova] .tp-prev { border-radius: 11px; }
+html[data-theme=nova] .notif-item { border-radius: 14px; border: 1px solid transparent; background: color-mix(in srgb, var(--s0) 75%, transparent); }
+html[data-theme=nova] .notif-item.unread { background: color-mix(in srgb, var(--ac) 9%, var(--s0)); border-color: color-mix(in srgb, var(--ac) 32%, var(--line)); }
+html[data-theme=nova] .cmd-box { border-radius: 26px; }
+html[data-theme=nova] .cmd-in { border-radius: 16px; font-size: var(--fs-md); }
+html[data-theme=nova] .cmd-it { border-radius: 14px; background: color-mix(in srgb, var(--s0) 75%, transparent); border-color: transparent; }
+html[data-theme=nova] .cmd-it:hover, html[data-theme=nova] .cmd-it.on { border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); background: color-mix(in srgb, var(--ac) 10%, var(--s1)); }
+html[data-theme=nova] #alertbar .abar { border-radius: 18px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, var(--s1)); box-shadow: var(--shadow-sm); }
+
+/* اجزای ریز */
+html[data-theme=nova] .tag, html[data-theme=nova] .badge, html[data-theme=nova] .ulbl { border-radius: 999px; }
+html[data-theme=nova] .tiles div { border-radius: 16px; background: color-mix(in srgb, var(--s0) 76%, transparent); border: 1px solid color-mix(in srgb, var(--line) 78%, transparent); padding: 10px 8px; }
+html[data-theme=nova] .acc > summary .ic { border-radius: 14px; background: color-mix(in srgb, var(--s2) 74%, transparent); }
+html[data-theme=nova] .acc[open] > summary .ic { background: var(--accent-grad); color: var(--ac-ink); }
+html[data-theme=nova] .acc-body .card { background: var(--s0); border-color: color-mix(in srgb, var(--line) 70%, transparent); box-shadow: none; }
+html[data-theme=nova] .grp { margin: 22px 4px 10px; font-weight: 800; letter-spacing: .1px; }
+html[data-theme=nova] .grp::after { background: linear-gradient(90deg, var(--line), transparent); }
+html[data-theme=nova] .mhd { font-weight: 800; letter-spacing: -.2px; }
+html[data-theme=nova] code, html[data-theme=nova] .code { border-radius: 14px; background: color-mix(in srgb, var(--s0) 86%, transparent); border-color: color-mix(in srgb, var(--line) 70%, transparent); }
+html[data-theme=nova] .prev, html[data-theme=nova] .diff, html[data-theme=nova] .banner, html[data-theme=nova] .tplopt, html[data-theme=nova] .plan, html[data-theme=nova] .ev, html[data-theme=nova] .unpaid-opt, html[data-theme=nova] .evf, html[data-theme=nova] .rc { border-radius: 16px; }
+html[data-theme=nova] .unpaid-box, html[data-theme=nova] .undo-box { border-radius: 18px; }
+html[data-theme=nova] .qact { border-radius: 12px; background: color-mix(in srgb, var(--s0) 82%, transparent); }
+html[data-theme=nova] .qact:hover { border-color: color-mix(in srgb, var(--ac) 55%, var(--line)); background: color-mix(in srgb, var(--ac) 10%, var(--s2)); }
+html[data-theme=nova] .bigbal b { background: var(--accent-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-theme=nova] .lg, html[data-theme=nova] .tx, html[data-theme=nova] .hl, html[data-theme=nova] .au, html[data-theme=nova] .hist .hr { border-bottom-color: color-mix(in srgb, var(--line) 62%, transparent); }
+html[data-theme=nova] .au-day { background: color-mix(in srgb, var(--s1) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+html[data-theme=nova] .soon { border-top-color: color-mix(in srgb, var(--line) 68%, transparent); }
+html[data-theme=nova] .repo-days .plan, html[data-theme=nova] .qr { border-radius: 20px; }
+
+/* موبایل: ریزتنظیم‌ها */
+@media (max-width: 640px) {
+  html[data-theme=nova] main { padding: 14px 12px 28px; }
+  html[data-theme=nova] .card { padding: 15px; border-radius: 22px; }
+  html[data-theme=nova] .hero { padding: 18px; border-radius: 24px; }
+  html[data-theme=nova] .qa { grid-template-columns: repeat(2, 1fr); }
+  html[data-theme=nova] .nv-ws-tools { padding: 8px; border-radius: 18px; }
+  html[data-theme=nova] .nv-studio-card { padding: 14px; }
+  html[data-theme=nova] .nv-bento > .dash-head h2 { font-size: 22px; }
+  html[data-theme=nova] .nv-prev-name { font-size: 26px; }
+}
+
+/* ───────── پالیش نسخه ۶ ───────── */
+html[data-theme=nova] .nv-studio-top .qstrip { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html[data-theme=nova] .nv-studio-top .qstrip button { flex-direction: row; gap: 8px; min-height: 46px; border-radius: 999px; padding: 0 14px; }
+html[data-theme=nova] .nv-studio-top .qstrip button span { font-size: 17px; }
+html[data-theme=nova] .nv-pricing > details.item { position: relative; }
+html[data-theme=nova] .nv-pricing > details.item::after { content: ""; position: absolute; inset-inline-end: -36px; top: -36px; width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--ac) 24%, transparent), transparent 66%); pointer-events: none; }
+html[data-theme=nova] .nv-pricing > details.item > summary { z-index: 1; }
+html[data-theme=nova] .nv-pricing .nv-price-tag { padding-top: 2px; }
+html[data-theme=nova] .nv-set-main .head .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+html[data-theme=nova] .item.acc > summary .ic + .nm { margin-inline-start: 2px; }
+html[data-theme=nova] .nv-set-main .chk { align-items: flex-start; line-height: 1.75; gap: 10px; }
+html[data-theme=nova] .nv-set-main .chk input { margin-top: 4px; flex: none; }
+
 </style>
-
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>Spatial Shell · نسل ۵</small></div></div>
-<header><button id="rail-toggle" type="button" title="جمع/باز کردن سایدبار" aria-label="تغییر عرض سایدبار">⇄</button><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><button id="cmd-bar" type="button" aria-label="جستجو و فرمان سریع"><span>🔎 جستجوی کاربر، بخش یا دستور…</span><kbd>Ctrl+K</kbd></button><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
+<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۳</small></div></div>
+<header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
 <div id="alertbar"></div>
 <main id="view"></main>
 <nav id="nav"></nav>
-<div id="sbfoot"><button id="sbout" class="btn bad" type="button">خروج از پنل</button></div>
+<div id="sbfoot"><button id="sbout" class="btn bad" type="button" aria-label="خروج از پنل" title="خروج از پنل">خروج از پنل</button></div>
 <script>
 (function () {
   var root = document.documentElement, KEY = 'rb_view';
@@ -6310,7 +6619,7 @@ async function vSet() {
 <script>
 (function () {
   var T = [
-    ["spatial", "فضایی (شیشه‌ای)", "#070a14", "#7c9cff", "#4ee1c8"],
+    ["nova", "نوا", "#06070b", "#c8f751", "#58e6c4"],
     ["obsidian", "ابسیدین", "#0a0c0b", "#3ddc97", "#e7c26a"],
     ["pearl", "مروارید", "#f3f5f4", "#0b7a50", "#8a6410"],
     ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
@@ -6324,10 +6633,10 @@ async function vSet() {
     ["rose", "رز", "#13080e", "#f43f5e", "#a855f7"],
     ["sunset", "کهربایی", "#110c06", "#f59e0b", "#ea580c"]
   ];
-  var META = { spatial: "#070a14", obsidian: "#0a0c0b", pearl: "#f3f5f4", midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
+  var META = { nova: "#06070b", obsidian: "#0a0c0b", pearl: "#f3f5f4", midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
-  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "spatial" : "pearl") : t; }
+  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "nova" : "pearl") : t; }
   function accentOf(real) { var r = T.filter(function (x) { return x[0] === real; })[0]; return r ? r[3] : "#7aa2f7"; }
 
   function apply(t, animate) {
@@ -6347,8 +6656,8 @@ async function vSet() {
     swap();
   }
 
-  var cur = "spatial";
-  try { cur = localStorage.getItem("rb-theme") || "spatial"; } catch (e) {}
+  var cur = "nova";
+  try { cur = localStorage.getItem("rb-theme") || "nova"; } catch (e) {}
   apply(cur, false);
 
   var btn = document.getElementById("themebtn");
@@ -6421,256 +6730,513 @@ async function vSet() {
 })();
 </script>
 
-
 <script>
-(function () {
-  // Activate Lucide icons smoothly if CDN loaded
-  function refreshIcons() {
-    try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (e) {}
-  }
-  window.addEventListener('DOMContentLoaded', refreshIcons);
-  window.addEventListener('load', refreshIcons);
-
-  // Subtle spatial parallax glow on pointer move (desktop only, respects reduced-motion)
-  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reduced && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-    var bg = document.getElementById('bgfx');
-    if (bg) {
-      var raf = 0;
-      document.addEventListener('pointermove', function (e) {
-        if (document.documentElement.dataset.theme !== 'spatial' || raf) return;
-        raf = requestAnimationFrame(function () {
-          var x = (e.clientX / window.innerWidth - 0.5) * 14;
-          var y = (e.clientY / window.innerHeight - 0.5) * 14;
-          bg.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
-          raf = 0;
-        });
-      }, { passive: true });
-    }
-  }
-})();
-</script>
-
-
-<script id="spatial-shell-v5-js">
+/* =========================================================================
+   قالب «نوا» — موتور بازچینش ساختاری نماها (فقط وقتی data-theme=nova است)
+   بدون دست‌زدن به منطق قبلی: بعد از رندر هر صفحه، همان گره‌ها را در چیدمان
+   تازه (بنتو، میزکار، مرکز تنظیمات، استودیو، ویترین قیمت، لانچر) بازآرایی می‌کند.
+   ========================================================================= */
 (function () {
   'use strict';
+  var T = 'nova';
   var root = document.documentElement;
-
-  // 1) Collapsible Desktop Rail Sidebar
-  var RAIL_KEY = 'rb_rail_min';
-  var rBtn = document.getElementById('rail-toggle');
-  function applyRail(min) {
-    root.classList.toggle('rail-min', !!min);
-    if (rBtn) rBtn.textContent = min ? '⇥' : '⇄';
+  var isNova = function () { return root.dataset.theme === T; };
+  var $view = function () { return document.getElementById('view'); };
+  function h(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
   }
-  try { applyRail(localStorage.getItem(RAIL_KEY) === '1'); } catch (e) {}
-  if (rBtn) {
-    rBtn.onclick = function () {
-      var next = !root.classList.contains('rail-min');
-      applyRail(next);
-      try { localStorage.setItem(RAIL_KEY, next ? '1' : '0'); } catch (e) {}
-    };
-  }
+  function arr(list) { return Array.prototype.slice.call(list || []); }
+  function latinDigits(s) { return String(s == null ? '' : s).replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); }
+  function fa(n) { try { return (+n || 0).toLocaleString('fa-IR'); } catch (e) { return String(n); } }
 
-  // 2) Central Command Bar in header -> opens Command Palette
-  var cBar = document.getElementById('cmd-bar');
-  if (cBar) {
-    cBar.onclick = function () {
-      if (typeof openCmdPalette === 'function') openCmdPalette();
-      else { var b = document.getElementById('cmdbtn'); if (b) b.click(); }
-    };
+  /* ---------- تزئین پوسته: کادر جستجوی داخل نوار فرمان ---------- */
+  function decorateShell() {
+    var cmd = document.getElementById('cmdbtn');
+    if (cmd && !cmd.querySelector('.nv-search-ph')) {
+      var s = document.createElement('span');
+      s.className = 'nv-search-ph';
+      s.innerHTML = 'جستجو یا فرمان… <kbd>Ctrl K</kbd>';
+      cmd.appendChild(s);
+    }
   }
 
-  // 3) Mobile Bottom Sheet ("بیشتر") for Tools / Templates / Settings
-  function openMobSheet() {
-    if (document.getElementById('mob-sheet-back')) return;
-    var items = [
-      ['tools', '⚡', 'ابزار'],
-      ['tpl', '🧩', 'تمپلت'],
-      ['set', '⚙️', 'تنظیمات'],
-      ['cmd', '🔎', 'فرمان سریع'],
-      ['theme', '🎨', 'تغییر تم'],
-      ['priv', '👁', 'حریم خصوصی']
-    ];
-    var back = document.createElement('div');
-    back.id = 'mob-sheet-back';
-    var sheet = document.createElement('div');
-    sheet.id = 'mob-sheet';
-    var handle = document.createElement('div');
-    handle.className = 'sh-handle';
-    var grid = document.createElement('div');
-    grid.className = 'sh-grid';
-    function close() { back.remove(); }
-    items.forEach(function (it) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sh-item' + (window.S && S.tab === it[0] ? ' on' : '');
-      b.innerHTML = '<span>' + it[1] + '</span>' + it[2];
-      b.onclick = function () {
-        close();
-        if (it[0] === 'cmd' && typeof openCmdPalette === 'function') openCmdPalette();
-        else if (it[0] === 'theme') { var tb = document.getElementById('themebtn'); if (tb) tb.click(); }
-        else if (it[0] === 'priv') { var pb = document.getElementById('privbtn'); if (pb) pb.click(); }
-        else if (typeof go === 'function') go(it[0]);
+  /* ---------- ۱) داشبورد بنتو ---------- */
+  function buildHome(view) {
+    if (view.querySelector(':scope > .nv-bento')) return;
+    var kids = arr(view.children);
+    var head = view.querySelector(':scope > .dash-head');
+    if (!head) return;
+    var seg = view.querySelector(':scope > .seg');
+    var secBtn = null;
+    var bento = h('div', 'nv-bento');
+    kids.forEach(function (ch) {
+      if (ch === seg || ch === head) return;
+      if (ch.classList.contains('sec')) { secBtn = ch.querySelector('button'); return; }
+      if (ch.classList.contains('pausebar')) { ch.dataset.z = 'pause'; return; }
+      if (ch.classList.contains('qa')) { ch.dataset.z = 'quick'; return; }
+      if (ch.classList.contains('qstrip')) { ch.dataset.z = 'quickstrip'; return; }
+      if (ch.querySelector && ch.querySelector('.hero')) { ch.dataset.z = 'sales'; return; }
+      if (ch.classList.contains('stat')) { ch.dataset.z = 'stats'; return; }
+      if (ch.tagName === 'DIV' && !ch.classList.contains('card')) { ch.dataset.z = 'extra'; return; }
+      if (ch.classList.contains('card')) {
+        var t = ((ch.querySelector('h2') || {}).textContent || '');
+        if (t.indexOf('هدف فروش') >= 0) ch.dataset.z = 'target';
+        else if (t.indexOf('روند فروش') >= 0) ch.dataset.z = 'trend';
+        else if (t.indexOf('توزیع وضعیت') >= 0) ch.dataset.z = 'donut';
+        else if (t.indexOf('سلامت کانفیگ') >= 0) ch.dataset.z = 'checker';
+        else if (t.indexOf('کاربران فعال هر سرویس') >= 0) ch.dataset.z = 'svc';
+        else if (t.indexOf('منابع و ترافیک') >= 0) ch.dataset.z = 'sys';
+        else if (t.indexOf('گزارش فروش') >= 0) ch.dataset.z = 'report';
+        else if (t.indexOf('عملیات') >= 0) ch.dataset.z = 'ops';
+        else ch.dataset.z = 'misc';
+      }
+    });
+    var acts = h('div', 'nv-head-actions');
+    if (seg) acts.appendChild(seg);
+    if (secBtn) acts.appendChild(secBtn);
+    if (acts.children.length) head.appendChild(acts);
+    bento.appendChild(head);
+    var map = {};
+    arr(view.children).forEach(function (ch) {
+      var z = ch.dataset && ch.dataset.z;
+      if (!z) return;
+      (map[z] = map[z] || []).push(ch);
+    });
+    var isAna = !!map.target;
+    bento.classList.add(isAna ? 'ana' : 'home');
+    var order = isAna
+      ? ['target', 'trend', 'donut', 'checker', 'misc']
+      : ['pause', 'sales', 'stats', 'quick', 'svc', 'sys', 'report', 'ops', 'extra', 'quickstrip', 'misc'];
+    order.forEach(function (z) { (map[z] || []).forEach(function (el) { bento.appendChild(el); }); });
+    view.replaceChildren(bento);
+  }
+
+  /* ---------- ۲) میزکار کاربران ---------- */
+  function buildUsers(view) {
+    if (!view.querySelector(':scope > .nv-workspace')) {
+      var sbox = view.querySelector(':scope > .sbox');
+      var chips = view.querySelector(':scope > .chips');
+      var info = view.querySelector(':scope > p.hint');
+      var listEl = null;
+      arr(view.children).forEach(function (k) {
+        if (k !== sbox && k !== chips && k !== info && k.tagName === 'DIV' &&
+            !k.classList.contains('pager') && !k.classList.contains('bulkbar')) listEl = k;
+      });
+      if (!sbox && !listEl) return;
+      var wrap = h('div', 'nv-workspace');
+      var head = h('div', 'nv-ws-head');
+      head.appendChild(h('div', 'nv-ws-title', '<h2>کاربران</h2><p>مدیریت، تمدید و جستجوی کاربران پنل</p>'));
+      if (info) {
+        var cnt = h('span', 'nv-ws-count');
+        cnt.appendChild(info);
+        head.appendChild(cnt);
+      }
+      var tools = h('div', 'nv-ws-tools');
+      var actions = h('div', 'nv-ws-actions');
+      var filters = h('div', 'nv-ws-filters');
+      if (chips) {
+        var isAct = function (b) {
+          var tx = b.textContent || '';
+          return b.classList.contains('deskbtn') || tx.indexOf('انتخاب چندتایی') >= 0 || tx.indexOf('CSV') >= 0 || tx.indexOf('نمای') >= 0 || tx.indexOf('همه پنل‌ها') >= 0;
+        };
+        arr(chips.children).forEach(function (b) { (isAct(b) ? actions : filters).appendChild(b); });
+      }
+      if (sbox) tools.appendChild(sbox);
+      if (actions.children.length) tools.appendChild(actions);
+      wrap.appendChild(head);
+      wrap.appendChild(tools);
+      if (filters.children.length) wrap.appendChild(filters);
+      if (listEl) { listEl.classList.add('nv-ws-list'); wrap.appendChild(listEl); }
+      var pager = view.querySelector(':scope > .pager'); if (pager) wrap.appendChild(pager);
+      var bulk = view.querySelector(':scope > .bulkbar'); if (bulk) wrap.appendChild(bulk);
+      view.replaceChildren(wrap);
+    }
+    // آواتار حرف اول برای کارت‌های کاربر
+    arr(view.querySelectorAll('.nv-ws-list details.item')).forEach(function (d) {
+      if (d.dataset.nvAva) return;
+      d.dataset.nvAva = '1';
+      var sm = d.querySelector(':scope > summary');
+      if (!sm) return;
+      var nm = sm.querySelector('.u-name');
+      if (!nm) return;
+      var ch = (nm.textContent || '?').trim().charAt(0).toUpperCase() || '?';
+      var a = h('span', 'nv-ava');
+      a.setAttribute('aria-hidden', 'true');
+      a.textContent = ch;
+      sm.insertBefore(a, sm.querySelector('.u-main') || sm.firstChild);
+    });
+  }
+
+  /* ---------- ۳) استودیو ساخت اکانت ---------- */
+  function buildCreate(view) {
+    var card = view.querySelector(':scope > .card');
+    if (!card) return;
+    var qstrip = view.querySelector('.qstrip');
+    if (!card.classList.contains('nv-studio-card')) {
+      card.classList.add('nv-studio-card');
+      var h2 = card.querySelector(':scope > h2');
+      var chips = card.querySelector(':scope > .chips');
+      var top = h('div', 'nv-studio-top');
+      if (h2) top.appendChild(h2);
+      if (chips) top.appendChild(chips);
+      var grid = h('div', 'nv-studio-grid');
+      var form = h('div', 'nv-form-col');
+      var side = h('div', 'nv-preview-col');
+      var prev = h('div', 'nv-prev-card');
+      prev.innerHTML = '<div class="nv-prev-kicker">پیش‌نمایش زنده اکانت</div>' +
+        '<b class="nv-prev-name" dir="ltr" data-p="name">—</b>' +
+        '<div class="nv-prev-badges"><span data-p="b-tpl">—</span><span data-p="b-kind">تکی</span><span data-p="b-start">On-Hold</span></div>' +
+        '<div class="nv-prev-rows">' +
+          '<div><span>حجم</span><b data-p="gb">—</b></div>' +
+          '<div><span>مدت</span><b data-p="days">—</b></div>' +
+          '<div><span>سرویس</span><b data-p="svc">—</b></div>' +
+          '<div><span>پنل</span><b data-p="panel">—</b></div>' +
+          '<div><span>نماینده</span><b data-p="rep">—</b></div>' +
+          '<div><span>قیمت نماینده</span><b data-p="price">—</b></div>' +
+        '</div>' +
+        '<div class="nv-live-note"></div>';
+      var note = prev.querySelector('.nv-live-note');
+      side.appendChild(prev);
+      card.insertBefore(top, card.firstChild);
+      card.insertBefore(grid, top.nextSibling);
+      grid.appendChild(form); grid.appendChild(side);
+      arr(card.children).forEach(function (ch) {
+        if (ch === top || ch === grid) return;
+        if (ch.classList.contains('hint')) note.appendChild(ch); else form.appendChild(ch);
+      });
+      var p = function (k) { return prev.querySelector('[data-p="' + k + '"]'); };
+      function ctl(part, exact) {
+        var labs = form.querySelectorAll('label');
+        for (var i = 0; i < labs.length; i++) {
+          var lt = (labs[i].textContent || '').trim();
+          if (exact ? lt === part : lt.indexOf(part) >= 0) {
+            var pa = labs[i].parentElement;
+            var c = pa && pa.querySelector('input:not([type=checkbox]):not([type=radio]), select, textarea');
+            if (c) return c;
+          }
+        }
+        return null;
+      }
+      function selText(c) { return c && c.selectedOptions && c.selectedOptions[0] ? c.selectedOptions[0].textContent.trim() : ''; }
+      var upd = function () {
+        if (!document.body.contains(card)) return;
+        try {
+          var chipOn = chips && chips.querySelector('button.on');
+          var single = !chipOn || (chipOn.textContent || '').indexOf('تکی') >= 0;
+          var tplSel = ctl('تمپلت');
+          var tplName = tplSel ? String(tplSel.value || '') : '';
+          var one = ctl('نام کاربری', true);
+          var nameEl = p('name');
+          if (single) {
+            var v = one ? (one.value || one.placeholder || '') : '';
+            nameEl.textContent = v || '—';
+          } else {
+            var hintTxt = '';
+            arr(note.querySelectorAll('.hint')).forEach(function (x) { if ((x.textContent || '').indexOf('ساخته می‌شود') >= 0) hintTxt = x.textContent; });
+            nameEl.textContent = hintTxt ? hintTxt.replace(/^.*ساخته می‌شود:\s*/, '').trim() : '—';
+          }
+          var gbv = ctl('حجم (GB)'), dyv = ctl('مدت (روز)');
+          var g = gbv ? String(gbv.value || '').trim() : '', d = dyv ? String(dyv.value || '').trim() : '';
+          p('gb').textContent = (g === '' || g === '0') ? 'نامحدود' : (g + ' GB');
+          p('days').textContent = (d === '' || d === '0') ? 'نامحدود' : (d + ' روز');
+          p('svc').textContent = selText(ctl('سرویس')) || '—';
+          p('panel').textContent = selText(ctl('ساخت روی پنل')) || '—';
+          var repT = selText(ctl('نماینده'));
+          p('rep').textContent = (repT && repT.indexOf('بدون نماینده') < 0) ? repT.split('(')[0].trim() : 'بدون نماینده';
+          var stT = selText(ctl('شروع اعتبار')).replace(/^[^\u0600-\u06FFA-Za-z]+/, '').replace(/^از همین حالا.*/, 'Active').replace(/^از اولین اتصال.*/, 'On-Hold');
+          p('b-start').textContent = stT || 'On-Hold';
+          p('b-tpl').textContent = tplName ? tplName : 'تمپلت؟';
+          p('b-kind').textContent = single ? 'تکی' : 'گروهی';
+          var tpl = (window.S && S.st && S.st.templates && S.st.templates[tplName]) || null;
+          var price = tpl && +tpl.price > 0 ? (+tpl.price) : 0;
+          p('price').textContent = price ? (fa(price) + ' تومان') : 'غیرقابل فروش';
+        } catch (e) { /* بی‌صدا */ }
       };
-      grid.appendChild(b);
-    });
-    sheet.append(handle, grid);
-    back.appendChild(sheet);
-    back.onclick = function (e) { if (e.target === back) close(); };
-    document.body.appendChild(back);
-  }
-
-  function ensureMoreBtn() {
-    var nav = document.getElementById('nav');
-    if (!nav || document.getElementById('more-sheet-btn')) return;
-    if (window.RB_REP) return; // Don't alter reseller nav
-    var b = document.createElement('button');
-    b.id = 'more-sheet-btn';
-    b.type = 'button';
-    b.setAttribute('aria-label', 'بیشتر');
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>بیشتر';
-    b.onclick = openMobSheet;
-    nav.appendChild(b);
-  }
-
-  // 4) Structural Upgrade: Create Tab -> Split Studio (2-column)
-  function enhanceCreateView() {
-    var view = document.getElementById('view');
-    if (!view || view.querySelector('.create-studio')) return;
-    var cards = Array.from(view.querySelectorAll(':scope > .card'));
-    var outDiv = Array.from(view.querySelectorAll(':scope > div')).find(function (d) { return !d.classList.contains('card') && !d.classList.contains('qstrip'); });
-    if (cards.length === 1 && cards[0].querySelector('h2') && cards[0].querySelector('h2').textContent.includes('ساخت اکانت')) {
-      var studio = document.createElement('div');
-      studio.className = 'create-studio';
-      var side = document.createElement('div');
-      side.className = 'studio-side';
-      if (outDiv && outDiv.childElementCount) {
-        side.appendChild(outDiv);
-      } else {
-        var ph = document.createElement('div');
-        ph.className = 'studio-placeholder';
-        ph.innerHTML = '<div style="font-size:28px">✨</div><b>آماده‌ی ساخت اکانت</b><p>پس از ساخت، لینک اشتراک، دکمه‌ی کپی، دانلود و بارکد QR مستقیماً همین‌جا نمایش داده می‌شوند.</p>';
-        if (outDiv) {
-          side.appendChild(ph);
-          side.appendChild(outDiv);
-          var mo = new MutationObserver(function () { ph.hidden = outDiv.childElementCount > 0; });
-          mo.observe(outDiv, { childList: true });
-        } else {
-          side.appendChild(ph);
-        }
-      }
-      cards[0].before(studio);
-      studio.append(cards[0], side);
+      form.addEventListener('input', upd);
+      form.addEventListener('change', upd);
+      if (chips) chips.addEventListener('click', function () { setTimeout(upd, 30); });
+      view.__nvUpd = upd;
+      upd();
     }
+    if (qstrip && qstrip.parentElement !== card.querySelector('.nv-studio-top') && !card.contains(qstrip)) {
+      var topEl = card.querySelector('.nv-studio-top');
+      if (topEl) topEl.appendChild(qstrip);
+    }
+    if (view.__nvUpd) view.__nvUpd();
   }
 
-  // 5) Structural Upgrade: Settings Tab -> Master-Detail on Desktop
-  function enhanceSettingsView() {
-    var view = document.getElementById('view');
-    if (!view || view.querySelector('.set-layout')) return;
-    var drawers = Array.from(view.querySelectorAll(':scope > details.acc'));
-    if (drawers.length < 4) return;
-
-    var layout = document.createElement('div');
-    layout.className = 'set-layout';
-    var nav = document.createElement('div');
-    nav.className = 'set-nav';
-    var content = document.createElement('div');
-    content.className = 'set-content';
-
-    var children = Array.from(view.children);
-    children.forEach(function (el) { content.appendChild(el); });
-
-    var activeKey = (window.S && S.setOpen) || drawers[0].getAttribute('data-k');
-    function selectKey(key) {
-      activeKey = key;
-      if (window.S) S.setOpen = key;
-      drawers.forEach(function (d) {
-        var match = d.getAttribute('data-k') === key;
-        d.classList.toggle('md-active', match);
-        if (match) d.open = true;
-      });
-      nav.querySelectorAll('button').forEach(function (b) {
-        b.classList.toggle('on', b.dataset.k === key);
-      });
+  /* ---------- ۴) مرکز تنظیمات دوپنلی ---------- */
+  function buildSet(view) {
+    if (view.querySelector(':scope > .nv-set')) {
+      // همگام‌سازی حالت فعال با دراور باز (اگر از بیرون عوض شد)
+      var on = view.querySelector('.nv-set-main > details.acc.nv-on');
+      if (on && !on.open) on.open = true;
+      return;
     }
+    var accs = arr(view.querySelectorAll(':scope > details.acc'));
+    if (!accs.length) return;
+    var set = h('div', 'nv-set');
+    var nav = h('aside', 'nv-set-nav');
+    var main = h('div', 'nv-set-main');
+    var sb = h('div', 'nv-set-search');
+    var inp = document.createElement('input');
+    inp.type = 'search'; inp.placeholder = 'جستجوی تنظیمات…'; inp.setAttribute('aria-label', 'جستجوی تنظیمات');
+    sb.appendChild(inp);
+    nav.appendChild(sb);
+    var list = h('div', 'nv-set-list');
+    nav.appendChild(list);
+    var emptyMsg = h('div', 'nv-set-empty', 'موردی پیدا نشد.');
+    emptyMsg.hidden = true;
+    nav.appendChild(emptyMsg);
 
-    Array.from(content.children).forEach(function (el) {
-      if (el.classList.contains('grp')) {
-        var g = document.createElement('div');
-        g.className = 'sn-grp';
-        g.textContent = el.textContent;
-        nav.appendChild(g);
-      } else if (el.matches('details.acc')) {
-        var key = el.getAttribute('data-k');
-        var ic = (el.querySelector('summary .ic') || {}).textContent || '•';
-        var nm = (el.querySelector('summary .nm') || {}).textContent || key;
-        var b = document.createElement('button');
+    var head = h('div', 'nv-set-head');
+    var hi = h('span', 'nv-sh-ic');
+    var htx = h('div', 'nv-sh-tx');
+    htx.appendChild(document.createElement('b'));
+    htx.appendChild(document.createElement('small'));
+    head.appendChild(hi); head.appendChild(htx);
+    main.appendChild(head);
+
+    arr(view.children).forEach(function (ch) {
+      if (ch.classList.contains('grp')) {
+        nav.appendChild(h('div', 'nv-set-grp', ch.innerHTML));
+      } else if (ch.matches && ch.matches('details.acc')) {
+        var ic = ch.querySelector(':scope > summary .ic');
+        var nm = ch.querySelector(':scope > summary .nm');
+        var sub = ch.querySelector(':scope > summary .sub');
+        var b = h('button', 'nv-set-item');
         b.type = 'button';
-        b.dataset.k = key;
-        b.innerHTML = '<i>' + ic + '</i><span>' + nm + '</span>';
-        b.onclick = function () { selectKey(key); };
-        nav.appendChild(b);
+        b.dataset.k = ch.dataset.k || '';
+        var icEl = h('span', 'nv-si-ic', ic ? ic.textContent : '⚙');
+        var tx = h('span', 'nv-si-tx');
+        tx.appendChild(h('b', null, nm ? nm.textContent : ''));
+        tx.appendChild(h('small', null, sub ? sub.textContent : ''));
+        b.appendChild(icEl); b.appendChild(tx);
+        b._d = ch;
+        b._ic = ic ? ic.textContent : '⚙';
+        list.appendChild(b);
+        ch.classList.remove('nv-on');
+        ch.open = false;
+        main.appendChild(ch);
       }
     });
+    view.replaceChildren(set);
+    set.appendChild(nav);
+    set.appendChild(main);
 
-    selectKey(activeKey);
-    layout.append(nav, content);
-    view.appendChild(layout);
-  }
-
-  // 6) Structural Upgrade: Real Drag & Drop for Template Order via SortableJS
-  function enhanceTemplateSort() {
-    if (!window.Sortable) return;
-    document.querySelectorAll('#view .body').forEach(function (body) {
-      var rows = body.querySelectorAll(':scope > .tpo');
-      if (rows.length < 2 || body.dataset.spSortable) return;
-      body.dataset.spSortable = '1';
-      rows.forEach(function (r) {
-        if (!r.querySelector('.drag-h')) {
-          var dh = document.createElement('span');
-          dh.className = 'drag-h';
-          dh.textContent = '⋮⋮';
-          dh.title = 'برای جابه‌جایی بکشید';
-          r.prepend(dh);
+    var items = arr(list.querySelectorAll('.nv-set-item'));
+    function activate(d, scroll) {
+      arr(main.querySelectorAll(':scope > details.acc')).forEach(function (x) {
+        if (x !== d) { x.classList.remove('nv-on'); x.open = false; }
+      });
+      items.forEach(function (x) { x.classList.toggle('on', x._d === d); });
+      d.classList.add('nv-on');
+      d.open = true;
+      S.setOpen = d.dataset.k || null;
+      var ic = d.querySelector(':scope > summary .ic');
+      var nm = d.querySelector(':scope > summary .nm');
+      var sub = d.querySelector(':scope > summary .sub');
+      hi.textContent = ic ? ic.textContent : '⚙';
+      htx.querySelector('b').textContent = nm ? nm.textContent : '';
+      htx.querySelector('small').textContent = sub ? sub.textContent : '';
+      if (scroll) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
+    }
+    items.forEach(function (b) { b.onclick = function () { activate(b._d, true); }; });
+    inp.oninput = function () {
+      var q = inp.value.trim();
+      var visible = 0;
+      items.forEach(function (b) {
+        var ok = !q || (b.textContent || '').indexOf(q) >= 0;
+        b.classList.toggle('nv-hide', !ok);
+        if (ok) visible++;
+      });
+      var kids = arr(list.children);
+      kids.forEach(function (el, i) {
+        if (!el.classList.contains('nv-set-grp')) return;
+        var any = false;
+        for (var j = i + 1; j < kids.length && !kids[j].classList.contains('nv-set-grp'); j++) {
+          if (kids[j].classList.contains('nv-set-item') && !kids[j].classList.contains('nv-hide')) { any = true; break; }
         }
+        el.classList.toggle('nv-hide', !!q && !any);
       });
-      new Sortable(body, {
-        draggable: '.tpo',
-        handle: '.drag-h',
-        animation: 180,
-        ghostClass: 'sp-drag-ghost',
-        chosenClass: 'sp-drag-chosen'
-      });
+      emptyMsg.hidden = visible > 0;
+    };
+    var init = accs.filter(function (a) { return a.open; })[0] || accs.filter(function (a) { return a.dataset.k === S.setOpen; })[0] || accs[0];
+    activate(init, false);
+  }
+
+  /* ---------- ۵) ویترین تمپلت‌ها ---------- */
+  function priceOf(it) {
+    var labs = it.querySelectorAll('label');
+    for (var i = 0; i < labs.length; i++) {
+      if ((labs[i].textContent || '').indexOf('قیمت') >= 0) {
+        var inp = labs[i].parentElement ? labs[i].parentElement.querySelector('input') : null;
+        if (inp) return inp.value || '';
+      }
+    }
+    return '';
+  }
+  function decoratePrice(it) {
+    if (it.dataset.nvP) return;
+    it.dataset.nvP = '1';
+    var sm = it.querySelector(':scope > summary');
+    if (!sm) return;
+    var raw = latinDigits(priceOf(it)).replace(/[^\d]/g, '');
+    var tag = h('span');
+    if (raw && +raw > 0) {
+      tag.className = 'nv-price-tag';
+      tag.innerHTML = fa(+raw) + ' <small>تومان</small>';
+    } else {
+      tag.className = 'nv-price-free';
+      tag.textContent = 'قیمت برای نماینده تعیین نشده';
+    }
+    sm.appendChild(tag);
+  }
+  function buildTpl(view) {
+    var accs = arr(view.querySelectorAll(':scope > details.acc'));
+    accs.forEach(function (acc) {
+      var k = acc.dataset.k;
+      if (k !== 'single' && k !== 'group') return;
+      var body = acc.querySelector(':scope > .acc-body');
+      if (!body || body.querySelector(':scope > .nv-pgroup')) return;
+      var kids = arr(body.children);
+      var frag = document.createDocumentFragment();
+      var i = 0;
+      while (i < kids.length) {
+        var ch = kids[i];
+        if (ch.classList.contains('mhd')) {
+          var grp = h('div', 'nv-pgroup');
+          grp.appendChild(ch);
+          var grid = h('div', 'nv-pricing');
+          i++;
+          while (i < kids.length && kids[i].matches && kids[i].matches('details.item')) {
+            decoratePrice(kids[i]);
+            grid.appendChild(kids[i]);
+            i++;
+          }
+          grp.appendChild(grid);
+          frag.appendChild(grp);
+        } else {
+          frag.appendChild(ch);
+          i++;
+        }
+      }
+      body.appendChild(frag);
+    });
+    // قیمت‌های داخل کارت‌های باز هم به‌روز بمانند
+    arr(view.querySelectorAll('.nv-pricing > details.item')).forEach(function (it) {
+      if (it.dataset.nvP) return;
+      decoratePrice(it);
     });
   }
 
-  // Observe view changes & nav renders
-  var viewEl = document.getElementById('view');
-  if (viewEl) {
-    var vo = new MutationObserver(function () {
-      ensureMoreBtn();
-      if (window.S) {
-        if (S.tab === 'create') enhanceCreateView();
-        if (S.tab === 'set') enhanceSettingsView();
-        if (S.tab === 'tpl') enhanceTemplateSort();
-      }
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        try { window.lucide.createIcons(); } catch (e) {}
-      }
+  /* ---------- ۶) لانچر ابزارها ---------- */
+  function buildTools(view) {
+    if (view.querySelector(':scope > .nv-tools-grid')) return;
+    var ops = view.querySelector(':scope > #t-ops');
+    if (!ops) return;
+    var others = [], ver = null;
+    arr(view.children).forEach(function (ch) {
+      if (ch === ops) return;
+      if (ch.id === 't-pause' || ch.id === 't-reps' || ch.id === 't-log') others.push(ch);
+      else if (ch.tagName === 'P') ver = ch;
     });
-    vo.observe(viewEl, { childList: true });
+    if (!others.length) return;
+    var grid = h('div', 'nv-tools-grid');
+    others.forEach(function (c) { grid.appendChild(c); });
+    view.insertBefore(grid, ops.nextSibling);
+    if (ver) view.appendChild(ver);
   }
-  var navEl = document.getElementById('nav');
-  if (navEl) {
-    var no = new MutationObserver(ensureMoreBtn);
-    no.observe(navEl, { childList: true });
+
+  /* ---------- ۷) داشبورد فروشگاه ---------- */
+  function buildShop(view) {
+    var kids = arr(view.children);
+    if (!kids.length) return;
+    if (kids[0].classList && kids[0].classList.contains('card')) kids[0].classList.add('nv-shop-head');
+    var lastDiv = null;
+    kids.forEach(function (k) {
+      if (k.classList.contains('seg')) k.classList.add('nv-shop-seg');
+      else if (k.tagName === 'DIV' && !k.classList.contains('card') && k !== kids[0]) lastDiv = k;
+    });
+    if (lastDiv) lastDiv.classList.add('nv-shop-body');
   }
-  window.addEventListener('DOMContentLoaded', ensureMoreBtn);
+
+  /* ---------- اجرای موتور ---------- */
+  function build(view) {
+    if (!S || !S.st) return;
+    var tab = S.tab;
+    if (tab === 'home') buildHome(view);
+    else if (tab === 'users') buildUsers(view);
+    else if (tab === 'create') buildCreate(view);
+    else if (tab === 'set') buildSet(view);
+    else if (tab === 'tpl') buildTpl(view);
+    else if (tab === 'tools') buildTools(view);
+    else if (tab === 'shop') buildShop(view);
+  }
+
+  var busy = false, queued = false;
+  function run() {
+    if (queued) return;
+    queued = true;
+    setTimeout(function () {
+      queued = false;
+      if (!isNova()) return;
+      var view = $view();
+      if (!view || !S || !S.st) return;
+      busy = true;
+      try { build(view); } catch (e) { try { console.error('Nova template:', e); } catch (e2) { } }
+      busy = false;
+    }, 20);
+  }
+
+  var lastNova = isNova();
+  function watchTheme() {
+    var now = isNova();
+    if (now === lastNova) return;
+    lastNova = now;
+    if (now) { run(); return; }
+    // بازگشت به تم‌های قدیمی: رندر تمیز همان تب تا ساختار اصلی برگردد
+    try {
+      if (S && S.st && S.tab && typeof go === 'function') {
+        var sub = S.tab === 'home' ? (S.homeTab || 'home') : undefined;
+        go(S.tab, sub);
+      }
+    } catch (e) { }
+  }
+
+  function start() {
+    decorateShell();
+    try {
+      if (window.innerWidth >= 1024 && localStorage.getItem('rb-uview') == null) localStorage.setItem('rb-uview', 'table');
+    } catch (e) { }
+    try {
+      new MutationObserver(function () {
+        if (busy) return;
+        watchTheme();
+        if (isNova()) run();
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      new MutationObserver(function () {
+        if (busy || !isNova()) return;
+        run();
+      }).observe(document.body, { childList: true, subtree: true });
+    } catch (e) { }
+    // تیک سبک برای پیش‌نمایش زنده (تغییرات برنامه‌ای مقادیر فرم)
+    setInterval(function () {
+      if (!isNova()) return;
+      var view = $view();
+      if (view && typeof view.__nvUpd === 'function') {
+        try { view.__nvUpd(); } catch (e) { }
+      }
+    }, 700);
+    if (isNova()) run();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
-</script>
 
+</script>
 </body>
 </html>
