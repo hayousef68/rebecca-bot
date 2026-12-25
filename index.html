@@ -13,7 +13,7 @@
 <title>پنل </title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{if(localStorage.getItem("rb-skin")!=="3.1"){var o=localStorage.getItem("rb-theme");if(o&&o!=="auto"&&o!=="obsidian"&&o!=="pearl"){localStorage.setItem("rb-theme-old",o);localStorage.setItem("rb-theme",o==="light"||o==="linen"?"pearl":"obsidian")}localStorage.setItem("rb-skin","3.1")}}catch(e){}try{var t=localStorage.getItem("rb-theme")||"obsidian";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"obsidian":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{if(localStorage.getItem("rb-skin")!=="4.0"){localStorage.setItem("rb-theme","spatial");localStorage.setItem("rb-skin","4.0")}}catch(e){}try{var t=localStorage.getItem("rb-theme")||"spatial";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"spatial":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14;
@@ -2090,11 +2090,485 @@ html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on svg { color: va
 html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::after, html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::before { display: none; }
 </style>
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/index.css">
+<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<style id="spatial-glass-v4">
+/* ═══════════════════════════════════════════════════════════════════════
+   REBECCA SPATIAL GLASS — نسل ۴ (Apple Spatial Glass Architecture)
+   ساختار کاملاً جدید روی کل پنل با حفظ ۱۰۰٪ قابلیت‌ها و منطق اصلی
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sp-blur: blur(26px) saturate(165%);
+  --sp-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --sp-shadow-sm: 0 10px 28px -12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --sp-r-xl: 26px;
+  --sp-r-lg: 20px;
+  --sp-r-md: 15px;
+}
+
+/* Spatial theme (پیش‌فرض جدید) */
+html[data-theme=spatial] {
+  --bg: #070a14;
+  --s0: rgba(16, 22, 40, 0.48);
+  --s1: rgba(20, 28, 50, 0.54);
+  --s2: rgba(34, 46, 78, 0.64);
+  --line: rgba(255, 255, 255, 0.13);
+  --tx: #f3f6ff;
+  --mu: #9eb0cc;
+  --fg: #ffffff;
+  --ac: #7c9cff;
+  --ac2: #4ee1c8;
+  --ac-ink: #050811;
+  --ok: #38e29d;
+  --bad: #ff6b8b;
+  --warn: #fbbf24;
+  --info: #60a5fa;
+  --glass: 1;
+  color-scheme: dark;
+}
+
+/* پس‌زمینه‌ی نوری پویا در تم Spatial */
+html[data-theme=spatial] body {
+  background: var(--bg) !important;
+}
+html[data-theme=spatial] #bgfx {
+  display: block !important;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-theme=spatial] #bgfx i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(95px);
+  opacity: 0.42;
+  animation: spDrift 24s ease-in-out infinite alternate;
+}
+html[data-theme=spatial] #bgfx i:nth-child(1) {
+  width: 50vw; height: 50vw; top: -18vw; right: -8vw;
+  background: radial-gradient(circle, rgba(99, 132, 255, 0.65) 0%, transparent 70%);
+}
+html[data-theme=spatial] #bgfx i:nth-child(2) {
+  width: 46vw; height: 46vw; bottom: -18vw; left: -10vw;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.52) 0%, transparent 72%);
+  animation-delay: -8s;
+}
+html[data-theme=spatial] #bgfx i:nth-child(3) {
+  width: 34vw; height: 34vw; top: 36%; left: 32%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.36) 0%, transparent 72%);
+  animation-delay: -15s;
+}
+@keyframes spDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(3vw, -2.5vw, 0) scale(1.09); }
+}
+
+/* لایه‌بندی اصلی روی پس‌زمینه */
+header, main#view, nav#nav, #alertbar, #sbbrand, #sbfoot {
+  position: relative;
+  z-index: 2;
+}
+
+/* اعداد تراز‌شده و کدهای مونو */
+.balval, .balval-t, .todayval, .stat .v, .hero .v, .utbl td, .nbadge {
+  font-variant-numeric: tabular-nums;
+}
+.code, code, pre, input[name=otp], .tech {
+  font-family: var(--font-mono) !important;
+}
+
+/* کارت‌ها، هدر و سطوح شیشه‌ای عمیق */
+html[data-theme=spatial] .card,
+html[data-theme=spatial] .item,
+html[data-theme=spatial] .stat,
+html[data-theme=spatial] .hero,
+html[data-theme=spatial] .abar,
+html[data-theme=spatial] .banner,
+html[data-theme=spatial] .qstrip button,
+html[data-theme=spatial] .tgrid button,
+html[data-theme=spatial] .m-box,
+html[data-theme=spatial] .cmd-box,
+html[data-theme=spatial] .notif-pop,
+html[data-theme=spatial] .theme-pop {
+  background: var(--s1) !important;
+  backdrop-filter: var(--sp-blur) !important;
+  -webkit-backdrop-filter: var(--sp-blur) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--sp-shadow-sm) !important;
+}
+html[data-theme=spatial] .card,
+html[data-theme=spatial] .hero {
+  border-radius: var(--sp-r-xl) !important;
+}
+html[data-theme=spatial] .item,
+html[data-theme=spatial] .stat,
+html[data-theme=spatial] .qstrip button,
+html[data-theme=spatial] .tgrid button {
+  border-radius: var(--sp-r-lg) !important;
+  transition: transform .2s cubic-bezier(.16,1,.3,1), border-color .2s, background .2s !important;
+}
+html[data-theme=spatial] .item:hover,
+html[data-theme=spatial] .qstrip button:hover,
+html[data-theme=spatial] .tgrid button:hover {
+  border-color: color-mix(in srgb, var(--ac) 52%, transparent) !important;
+  transform: translateY(-2px);
+}
+
+/* فیلدهای ورودی شیشه‌ای */
+html[data-theme=spatial] input:not([type=checkbox]):not([type=radio]),
+html[data-theme=spatial] select,
+html[data-theme=spatial] textarea {
+  background: rgba(7, 10, 20, 0.48) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: var(--sp-r-md) !important;
+  color: var(--tx) !important;
+  transition: border-color .18s, box-shadow .18s, background .18s !important;
+}
+html[data-theme=spatial] input:focus,
+html[data-theme=spatial] select:focus,
+html[data-theme=spatial] textarea:focus {
+  border-color: var(--ac) !important;
+  background: rgba(12, 18, 34, 0.72) !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac) 20%, transparent) !important;
+  outline: none !important;
+}
+
+/* دکمه‌های مدرن با هایلایت داخلی */
+html[data-theme=spatial] .btn.pri {
+  background: linear-gradient(135deg, var(--ac), var(--ac2)) !important;
+  color: var(--ac-ink) !important;
+  border: 0 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--ac) 65%, transparent) !important;
+}
+html[data-theme=spatial] .btn:not(.pri):not(.bad) {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ───────── هدر بالای صفحه (Floating Glass Topbar) ───────── */
+html[data-theme=spatial] header {
+  background: rgba(12, 17, 32, 0.56) !important;
+  backdrop-filter: blur(28px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(175%) !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: 0 8px 32px -16px rgba(0, 0, 0, 0.6) !important;
+}
+html[data-theme=spatial] header .pill {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(12px);
+}
+html[data-theme=spatial] #cmdbtn {
+  padding-inline: 12px !important;
+}
+
+/* ───────── ناوبری دسکتاپ: سایدبار شیشه‌ای شناور (Floating Spatial Rail) ───────── */
+html.desk[data-theme=spatial] #sbbrand,
+html.desk[data-theme=spatial] nav#nav,
+html.desk[data-theme=spatial] #sbfoot {
+  background: rgba(14, 19, 36, 0.54) !important;
+  backdrop-filter: blur(30px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(175%) !important;
+  border-left: 1px solid var(--line) !important;
+}
+html.desk[data-theme=spatial] nav#nav button {
+  border-radius: 14px !important;
+  margin: 2px 8px !important;
+  width: calc(100% - 16px) !important;
+  transition: background .18s, color .18s, transform .18s !important;
+}
+html.desk[data-theme=spatial] nav#nav button.on {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 28%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent)) !important;
+  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 24px -10px color-mix(in srgb, var(--ac) 50%, transparent) !important;
+  color: #fff !important;
+}
+html.desk[data-theme=spatial] nav#nav button.on::after {
+  display: none !important;
+}
+
+/* ───────── ناوبری موبایل: داک شناور شیشه‌ای (Floating Island Dock) ───────── */
+html:not(.desk)[data-theme=spatial] nav#nav {
+  left: 10px !important;
+  right: 10px !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  border-radius: 26px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: rgba(14, 19, 36, 0.72) !important;
+  backdrop-filter: blur(30px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(190%) !important;
+  box-shadow: 0 20px 44px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  padding: 6px !important;
+}
+html:not(.desk)[data-theme=spatial] nav#nav button.on {
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 30%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent)) !important;
+  color: #fff !important;
+}
+html:not(.desk)[data-theme=spatial] main#view {
+  padding-bottom: 104px !important;
+}
+
+/* ───────── دکمه‌ی تغییر حالت سایدبار دسکتاپ ───────── */
+#sp-rail-btn {
+  display: none;
+}
+html.desk #sp-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+/* ───────── انیمیشن نرم جابه‌جایی تب‌ها ───────── */
+@keyframes spViewIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+html[data-theme=spatial] main#view.vin {
+  animation: spViewIn .28s cubic-bezier(.16, 1, .3, 1);
+}
+
+/* ───────── پشتیبانی از SortableJS هنگام کشیدن تمپلت‌ها ───────── */
+.sp-drag-ghost { opacity: 0.45 !important; border-style: dashed !important; }
+.sp-drag-chosen { transform: scale(1.015); z-index: 5; }
+</style>
+
+<style id="spatial-shell-v5">
+/* ═══════════════════════════════════════════════════════════════════════
+   SPATIAL SHELL v5 — بازطراحی ساختاری واقعی (نه صرفاً تعویض رنگ)
+   1. سایدبار جمع‌شونده (Collapsible Rail) در دسکتاپ
+   2. نوار جستجو و فرمان سریع (Command Bar) در مرکز هدر
+   3. داک شناور ۴ تبه + منوی کشویی (Bottom Sheet) در موبایل
+   4. Split Studio در تب ساخت (فرم + ستون خروجی چسبان)
+   5. Master-Detail در تب تنظیمات دسکتاپ (منوی عمودی + پنل جزئیات)
+   6. Drag & Drop واقعی در لیست تمپلت‌ها
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --sbw-v5: 256px;
+  --sbw-rail: 76px;
+}
+
+/* ─── دکمه‌ی جمع‌کردن سایدبار (فقط دسکتاپ) ─── */
+#rail-toggle {
+  display: none;
+  width: 34px; height: 34px; border-radius: 10px;
+  border: 1px solid var(--line); background: rgba(255,255,255,0.06);
+  color: var(--tx); cursor: pointer; align-items: center; justify-content: center;
+  flex: none; padding: 0; font-size: 15px; transition: background .15s, border-color .15s;
+}
+#rail-toggle:hover { border-color: var(--ac); background: rgba(255,255,255,0.12); }
+html.desk #rail-toggle { display: inline-flex; }
+
+/* حالت سایدبار جمع‌شده (Rail Mode) */
+html.desk.rail-min { --sbw: var(--sbw-rail); }
+html.desk.rail-min #sbbrand div,
+html.desk.rail-min nav#nav .nv-sec,
+html.desk.rail-min nav#nav button .nv-txt,
+html.desk.rail-min #sbfoot .btn { font-size: 0; }
+html.desk.rail-min #sbbrand { justify-content: center; padding: 0 8px; }
+html.desk.rail-min nav#nav button { justify-content: center; padding: 0; }
+html.desk.rail-min nav#nav button svg { margin: 0; }
+html.desk.rail-min nav#nav .nbadge {
+  position: absolute; top: 4px; inset-inline-end: 6px; min-width: 16px; height: 16px; font-size: 9px;
+}
+
+/* ─── نوار فرمان مرکزی هدر (Command-First Topbar) ─── */
+#cmd-bar {
+  display: none;
+  flex: 1;
+  max-width: 420px;
+  margin-inline: auto;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--mu);
+  font: inherit;
+  font-size: var(--fs-xs);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, color .18s;
+}
+#cmd-bar:hover {
+  border-color: color-mix(in srgb, var(--ac) 60%, var(--line));
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--tx);
+}
+#cmd-bar kbd {
+  font-size: 10px; padding: 1px 6px; border-radius: 6px;
+  background: rgba(255,255,255,0.08); border: 1px solid var(--line);
+}
+html.desk #cmd-bar { display: inline-flex; }
+html.desk #cmdbtn { display: none; }
+
+/* ─── موبایل: داک شناور ۴ تبه + دکمه بیشتر (Bottom Sheet) ─── */
+html:not(.desk) nav#nav {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+html:not(.desk) nav#nav .nv-sec,
+html:not(.desk) nav#nav button[data-k="tools"],
+html:not(.desk) nav#nav button[data-k="tpl"],
+html:not(.desk) nav#nav button[data-k="set"] {
+  display: none !important;
+}
+html:not(.desk) nav#nav button#more-sheet-btn {
+  display: flex !important;
+}
+html.desk nav#nav button#more-sheet-btn {
+  display: none !important;
+}
+
+/* Bottom Sheet برای تب‌های بیشتر در موبایل */
+#mob-sheet-back {
+  position: fixed; inset: 0; z-index: 68;
+  background: rgba(3, 6, 14, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: mfade .16s ease-out;
+}
+#mob-sheet {
+  width: 100%; max-width: 520px;
+  background: rgba(16, 22, 40, 0.92);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -16px 48px rgba(0,0,0,0.55);
+  animation: mup .22s cubic-bezier(.16, 1, .3, 1);
+}
+#mob-sheet .sh-handle {
+  width: 42px; height: 4px; border-radius: 99px;
+  background: rgba(255,255,255,0.22); margin: 0 auto 14px;
+}
+#mob-sheet .sh-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+}
+#mob-sheet .sh-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 16px 8px; border-radius: 18px;
+  border: 1px solid var(--line); background: rgba(255,255,255,0.05);
+  color: var(--tx); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer;
+}
+#mob-sheet .sh-item:active { transform: scale(.97); }
+#mob-sheet .sh-item.on {
+  border-color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 20%, transparent);
+}
+#mob-sheet .sh-item span { font-size: 22px; }
+
+/* ─── تب ساخت: چیدمان دو ستونه (Split Studio) در دسکتاپ ─── */
+.create-studio {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: start;
+}
+html.desk .create-studio {
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  gap: 18px;
+}
+html.desk .create-studio .studio-side {
+  position: sticky;
+  top: 82px;
+}
+.studio-placeholder {
+  border: 1px dashed var(--line);
+  border-radius: var(--sp-r-xl, 22px);
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--mu);
+  background: rgba(255, 255, 255, 0.025);
+}
+.studio-placeholder b { display: block; color: var(--tx); margin: 8px 0 4px; font-size: var(--fs-md); }
+.studio-placeholder p { margin: 0; font-size: var(--fs-xs); line-height: 1.7; }
+
+/* ─── تب تنظیمات: Master-Detail در دسکتاپ ─── */
+.set-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.set-nav {
+  display: none;
+}
+html.desk .set-layout {
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+html.desk .set-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: sticky;
+  top: 82px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--s1);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+html.desk .set-nav .sn-grp {
+  font-size: 11px; font-weight: 800; color: var(--mu);
+  padding: 10px 8px 4px;
+}
+html.desk .set-nav .sn-grp:first-child { padding-top: 2px; }
+html.desk .set-nav button {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; border: 0; background: transparent; color: var(--tx);
+  font: inherit; font-size: var(--fs-xs); font-weight: 600;
+  padding: 9px 10px; border-radius: 12px; cursor: pointer; text-align: start;
+  transition: background .15s, color .15s;
+}
+html.desk .set-nav button:hover { background: rgba(255,255,255,0.07); }
+html.desk .set-nav button.on {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 28%, transparent), color-mix(in srgb, var(--ac2) 14%, transparent));
+  border: 1px solid color-mix(in srgb, var(--ac) 45%, transparent);
+  color: #fff;
+}
+html.desk .set-nav button i { font-style: normal; font-size: 15px; width: 20px; text-align: center; }
+
+/* در دسکتاپ داخل Master-Detail، گروه و تیتر آکاردئون غیرضروری پنهان می‌شود */
+html.desk .set-content > .grp { display: none; }
+html.desk .set-content > details.acc { display: none; }
+html.desk .set-content > details.acc.md-active { display: block; border-radius: 22px; }
+html.desk .set-content > details.acc.md-active > summary {
+  pointer-events: none; cursor: default; border-bottom: 1px solid var(--line);
+}
+html.desk .set-content > details.acc.md-active > summary::after { display: none; }
+
+/* ─── Drag handle برای SortableJS در تمپلت‌ها ─── */
+.tpo .drag-h {
+  cursor: grab; color: var(--mu); font-size: 15px; padding: 0 6px; user-select: none;
+}
+.tpo .drag-h:active { cursor: grabbing; }
+</style>
+
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۳</small></div></div>
-<header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
+<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>Spatial Shell · نسل ۵</small></div></div>
+<header><button id="rail-toggle" type="button" title="جمع/باز کردن سایدبار" aria-label="تغییر عرض سایدبار">⇄</button><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><button id="cmd-bar" type="button" aria-label="جستجو و فرمان سریع"><span>🔎 جستجوی کاربر، بخش یا دستور…</span><kbd>Ctrl+K</kbd></button><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
 <div id="alertbar"></div>
 <main id="view"></main>
 <nav id="nav"></nav>
@@ -5836,6 +6310,7 @@ async function vSet() {
 <script>
 (function () {
   var T = [
+    ["spatial", "فضایی (شیشه‌ای)", "#070a14", "#7c9cff", "#4ee1c8"],
     ["obsidian", "ابسیدین", "#0a0c0b", "#3ddc97", "#e7c26a"],
     ["pearl", "مروارید", "#f3f5f4", "#0b7a50", "#8a6410"],
     ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
@@ -5849,10 +6324,10 @@ async function vSet() {
     ["rose", "رز", "#13080e", "#f43f5e", "#a855f7"],
     ["sunset", "کهربایی", "#110c06", "#f59e0b", "#ea580c"]
   ];
-  var META = { obsidian: "#0a0c0b", pearl: "#f3f5f4", midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
+  var META = { spatial: "#070a14", obsidian: "#0a0c0b", pearl: "#f3f5f4", midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
-  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "obsidian" : "pearl") : t; }
+  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "spatial" : "pearl") : t; }
   function accentOf(real) { var r = T.filter(function (x) { return x[0] === real; })[0]; return r ? r[3] : "#7aa2f7"; }
 
   function apply(t, animate) {
@@ -5872,8 +6347,8 @@ async function vSet() {
     swap();
   }
 
-  var cur = "obsidian";
-  try { cur = localStorage.getItem("rb-theme") || "obsidian"; } catch (e) {}
+  var cur = "spatial";
+  try { cur = localStorage.getItem("rb-theme") || "spatial"; } catch (e) {}
   apply(cur, false);
 
   var btn = document.getElementById("themebtn");
@@ -5943,6 +6418,257 @@ async function vSet() {
     dark.addEventListener("change", function () { if (cur === "auto") apply("auto", true); });
   }
   window.RebeccaTheme = { apply: apply, current: function () { return cur; }, pick: pick };
+})();
+</script>
+
+
+<script>
+(function () {
+  // Activate Lucide icons smoothly if CDN loaded
+  function refreshIcons() {
+    try { if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons(); } catch (e) {}
+  }
+  window.addEventListener('DOMContentLoaded', refreshIcons);
+  window.addEventListener('load', refreshIcons);
+
+  // Subtle spatial parallax glow on pointer move (desktop only, respects reduced-motion)
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+    var bg = document.getElementById('bgfx');
+    if (bg) {
+      var raf = 0;
+      document.addEventListener('pointermove', function (e) {
+        if (document.documentElement.dataset.theme !== 'spatial' || raf) return;
+        raf = requestAnimationFrame(function () {
+          var x = (e.clientX / window.innerWidth - 0.5) * 14;
+          var y = (e.clientY / window.innerHeight - 0.5) * 14;
+          bg.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+          raf = 0;
+        });
+      }, { passive: true });
+    }
+  }
+})();
+</script>
+
+
+<script id="spatial-shell-v5-js">
+(function () {
+  'use strict';
+  var root = document.documentElement;
+
+  // 1) Collapsible Desktop Rail Sidebar
+  var RAIL_KEY = 'rb_rail_min';
+  var rBtn = document.getElementById('rail-toggle');
+  function applyRail(min) {
+    root.classList.toggle('rail-min', !!min);
+    if (rBtn) rBtn.textContent = min ? '⇥' : '⇄';
+  }
+  try { applyRail(localStorage.getItem(RAIL_KEY) === '1'); } catch (e) {}
+  if (rBtn) {
+    rBtn.onclick = function () {
+      var next = !root.classList.contains('rail-min');
+      applyRail(next);
+      try { localStorage.setItem(RAIL_KEY, next ? '1' : '0'); } catch (e) {}
+    };
+  }
+
+  // 2) Central Command Bar in header -> opens Command Palette
+  var cBar = document.getElementById('cmd-bar');
+  if (cBar) {
+    cBar.onclick = function () {
+      if (typeof openCmdPalette === 'function') openCmdPalette();
+      else { var b = document.getElementById('cmdbtn'); if (b) b.click(); }
+    };
+  }
+
+  // 3) Mobile Bottom Sheet ("بیشتر") for Tools / Templates / Settings
+  function openMobSheet() {
+    if (document.getElementById('mob-sheet-back')) return;
+    var items = [
+      ['tools', '⚡', 'ابزار'],
+      ['tpl', '🧩', 'تمپلت'],
+      ['set', '⚙️', 'تنظیمات'],
+      ['cmd', '🔎', 'فرمان سریع'],
+      ['theme', '🎨', 'تغییر تم'],
+      ['priv', '👁', 'حریم خصوصی']
+    ];
+    var back = document.createElement('div');
+    back.id = 'mob-sheet-back';
+    var sheet = document.createElement('div');
+    sheet.id = 'mob-sheet';
+    var handle = document.createElement('div');
+    handle.className = 'sh-handle';
+    var grid = document.createElement('div');
+    grid.className = 'sh-grid';
+    function close() { back.remove(); }
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sh-item' + (window.S && S.tab === it[0] ? ' on' : '');
+      b.innerHTML = '<span>' + it[1] + '</span>' + it[2];
+      b.onclick = function () {
+        close();
+        if (it[0] === 'cmd' && typeof openCmdPalette === 'function') openCmdPalette();
+        else if (it[0] === 'theme') { var tb = document.getElementById('themebtn'); if (tb) tb.click(); }
+        else if (it[0] === 'priv') { var pb = document.getElementById('privbtn'); if (pb) pb.click(); }
+        else if (typeof go === 'function') go(it[0]);
+      };
+      grid.appendChild(b);
+    });
+    sheet.append(handle, grid);
+    back.appendChild(sheet);
+    back.onclick = function (e) { if (e.target === back) close(); };
+    document.body.appendChild(back);
+  }
+
+  function ensureMoreBtn() {
+    var nav = document.getElementById('nav');
+    if (!nav || document.getElementById('more-sheet-btn')) return;
+    if (window.RB_REP) return; // Don't alter reseller nav
+    var b = document.createElement('button');
+    b.id = 'more-sheet-btn';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'بیشتر');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>بیشتر';
+    b.onclick = openMobSheet;
+    nav.appendChild(b);
+  }
+
+  // 4) Structural Upgrade: Create Tab -> Split Studio (2-column)
+  function enhanceCreateView() {
+    var view = document.getElementById('view');
+    if (!view || view.querySelector('.create-studio')) return;
+    var cards = Array.from(view.querySelectorAll(':scope > .card'));
+    var outDiv = Array.from(view.querySelectorAll(':scope > div')).find(function (d) { return !d.classList.contains('card') && !d.classList.contains('qstrip'); });
+    if (cards.length === 1 && cards[0].querySelector('h2') && cards[0].querySelector('h2').textContent.includes('ساخت اکانت')) {
+      var studio = document.createElement('div');
+      studio.className = 'create-studio';
+      var side = document.createElement('div');
+      side.className = 'studio-side';
+      if (outDiv && outDiv.childElementCount) {
+        side.appendChild(outDiv);
+      } else {
+        var ph = document.createElement('div');
+        ph.className = 'studio-placeholder';
+        ph.innerHTML = '<div style="font-size:28px">✨</div><b>آماده‌ی ساخت اکانت</b><p>پس از ساخت، لینک اشتراک، دکمه‌ی کپی، دانلود و بارکد QR مستقیماً همین‌جا نمایش داده می‌شوند.</p>';
+        if (outDiv) {
+          side.appendChild(ph);
+          side.appendChild(outDiv);
+          var mo = new MutationObserver(function () { ph.hidden = outDiv.childElementCount > 0; });
+          mo.observe(outDiv, { childList: true });
+        } else {
+          side.appendChild(ph);
+        }
+      }
+      cards[0].before(studio);
+      studio.append(cards[0], side);
+    }
+  }
+
+  // 5) Structural Upgrade: Settings Tab -> Master-Detail on Desktop
+  function enhanceSettingsView() {
+    var view = document.getElementById('view');
+    if (!view || view.querySelector('.set-layout')) return;
+    var drawers = Array.from(view.querySelectorAll(':scope > details.acc'));
+    if (drawers.length < 4) return;
+
+    var layout = document.createElement('div');
+    layout.className = 'set-layout';
+    var nav = document.createElement('div');
+    nav.className = 'set-nav';
+    var content = document.createElement('div');
+    content.className = 'set-content';
+
+    var children = Array.from(view.children);
+    children.forEach(function (el) { content.appendChild(el); });
+
+    var activeKey = (window.S && S.setOpen) || drawers[0].getAttribute('data-k');
+    function selectKey(key) {
+      activeKey = key;
+      if (window.S) S.setOpen = key;
+      drawers.forEach(function (d) {
+        var match = d.getAttribute('data-k') === key;
+        d.classList.toggle('md-active', match);
+        if (match) d.open = true;
+      });
+      nav.querySelectorAll('button').forEach(function (b) {
+        b.classList.toggle('on', b.dataset.k === key);
+      });
+    }
+
+    Array.from(content.children).forEach(function (el) {
+      if (el.classList.contains('grp')) {
+        var g = document.createElement('div');
+        g.className = 'sn-grp';
+        g.textContent = el.textContent;
+        nav.appendChild(g);
+      } else if (el.matches('details.acc')) {
+        var key = el.getAttribute('data-k');
+        var ic = (el.querySelector('summary .ic') || {}).textContent || '•';
+        var nm = (el.querySelector('summary .nm') || {}).textContent || key;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.k = key;
+        b.innerHTML = '<i>' + ic + '</i><span>' + nm + '</span>';
+        b.onclick = function () { selectKey(key); };
+        nav.appendChild(b);
+      }
+    });
+
+    selectKey(activeKey);
+    layout.append(nav, content);
+    view.appendChild(layout);
+  }
+
+  // 6) Structural Upgrade: Real Drag & Drop for Template Order via SortableJS
+  function enhanceTemplateSort() {
+    if (!window.Sortable) return;
+    document.querySelectorAll('#view .body').forEach(function (body) {
+      var rows = body.querySelectorAll(':scope > .tpo');
+      if (rows.length < 2 || body.dataset.spSortable) return;
+      body.dataset.spSortable = '1';
+      rows.forEach(function (r) {
+        if (!r.querySelector('.drag-h')) {
+          var dh = document.createElement('span');
+          dh.className = 'drag-h';
+          dh.textContent = '⋮⋮';
+          dh.title = 'برای جابه‌جایی بکشید';
+          r.prepend(dh);
+        }
+      });
+      new Sortable(body, {
+        draggable: '.tpo',
+        handle: '.drag-h',
+        animation: 180,
+        ghostClass: 'sp-drag-ghost',
+        chosenClass: 'sp-drag-chosen'
+      });
+    });
+  }
+
+  // Observe view changes & nav renders
+  var viewEl = document.getElementById('view');
+  if (viewEl) {
+    var vo = new MutationObserver(function () {
+      ensureMoreBtn();
+      if (window.S) {
+        if (S.tab === 'create') enhanceCreateView();
+        if (S.tab === 'set') enhanceSettingsView();
+        if (S.tab === 'tpl') enhanceTemplateSort();
+      }
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try { window.lucide.createIcons(); } catch (e) {}
+      }
+    });
+    vo.observe(viewEl, { childList: true });
+  }
+  var navEl = document.getElementById('nav');
+  if (navEl) {
+    var no = new MutationObserver(ensureMoreBtn);
+    no.observe(navEl, { childList: true });
+  }
+  window.addEventListener('DOMContentLoaded', ensureMoreBtn);
 })();
 </script>
 
