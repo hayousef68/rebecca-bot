@@ -108,7 +108,9 @@ DEFAULT_CFG = {
     # پیش‌فرضِ تیک‌های فرم‌های وب‌پنل (قابل تغییر از تنظیمات ← پیش‌فرض‌ها)
     "defaults": {"create_send_link_single": False, "create_send_qr_single": False, "create_send_link_group": False, "create_send_qr_group": False, "create_unpaid": False,
                  "renew_reset_usage": True, "renew_unpaid": False, "next_add_remaining": False,
-                 "activate_unpaid": False, "rep_buy_paid": False, "top_alerts": True},
+                 "activate_unpaid": False, "rep_buy_paid": False, "top_alerts": True,
+                 # نمایش یا پنهان بودن قابلیت‌ها (تنظیمات ← قابلیت‌ها و منو)
+                 "ui_tools": True, "ui_strip": True, "ui_pause": True, "ui_reps": True, "ui_log": True, "ui_staff": True, "ui_allowip": True, "bot_extra": True},
     "debt_feature": False,        # کلید کلی «بدهی» برای پنل نماینده (ادمین روشن/خاموش می‌کند)
     "reminders": {"enabled": True, "hour": 10, "days": 3, "low_pct": 10},
     "unpaid": {"hours": 24, "pending": {}},   # تمدیدهای «واریز نشده»: pending = {panel_id: {username: {"due": ts, "set": ts}}}

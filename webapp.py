@@ -550,6 +550,14 @@ class DefaultsReq(BaseModel):
     activate_unpaid: bool | None = None
     rep_buy_paid: bool | None = None
     top_alerts: bool | None = None
+    ui_tools: bool | None = None
+    ui_strip: bool | None = None
+    ui_pause: bool | None = None
+    ui_reps: bool | None = None
+    ui_log: bool | None = None
+    ui_staff: bool | None = None
+    ui_allowip: bool | None = None
+    bot_extra: bool | None = None
 
 
 @app.get("/api/defaults", dependencies=[Depends(guard)])

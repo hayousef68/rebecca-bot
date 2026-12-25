@@ -777,6 +777,7 @@ code, .code {
 .notebox .noteIn { flex: 1; min-width: 0; }
 .shareapps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
 .shareapps .btn { text-align: center; text-decoration: none; }
+.qr-name { text-align: center; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
 img.qr { display: block; margin: 10px auto; width: 220px; max-width: 100%; border-radius: 14px; background: #fff; padding: 8px; }
 
 .bigbal { text-align: center; padding: 18px 12px; }
@@ -2092,7 +2093,7 @@ html:is([data-theme=obsidian], [data-theme=pearl]) nav button.on::after, html:is
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۱</small></div></div>
+<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۳</small></div></div>
 <header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
 <div id="alertbar"></div>
 <main id="view"></main>
@@ -2233,7 +2234,8 @@ function openQrModal(name, sub, path) {
   const close = () => { document.removeEventListener('keydown', onK, true); back.remove(); };
   const onK = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
   const box = h('div', { class: 'm-box', role: 'dialog', 'aria-modal': 'true', onclick: e => e.stopPropagation() },
-    h('h3', {}, '🖼 کد QR — ' + name),
+    h('h3', {}, '🖼 کد QR'),
+    h('div', { class: 'qr-name', dir: 'ltr' }, name),
     img,
     h('code', { onclick: () => copy(sub) }, sub),
     h('div', { class: 'm-acts' },
@@ -2268,7 +2270,7 @@ function openCmdPalette() {
   if ($('#cmdpal')) return;
   const isRep = $('#psel').hidden && $('header h1') && $('header h1').textContent.includes('نماینده');
   const baseCmds = isRep || S.staff ? [] : [
-    { ic: '⚡', title: 'ابزار: بکاپ، سلامت، توقف فروش، تمدید گروهی', sub: 'صفحه', run: () => go('tools') },
+    { ic: '⚡', title: 'ابزار: بکاپ، سلامت، توقف فروش، تمدید گروهی', sub: 'صفحه', f: 'ui_tools', run: () => go('tools') },
     { ic: '➕', title: 'ساخت اکانت جدید', sub: 'تب ساخت', run: () => go('create') },
     { ic: '👥', title: 'لیست و جستجوی کاربران', sub: 'تب کاربران', run: () => go('users') },
     { ic: '📊', title: 'داشبورد و گزارش فروش', sub: 'تب خانه', run: () => go('home') },
@@ -2283,9 +2285,9 @@ function openCmdPalette() {
     { ic: '💻', title: 'تنظیمات ← دستگاه‌های واردشده (نشست‌های فعال)', sub: 'تنظیمات', run: () => { S.setOpen = 'sessions'; go('set'); } },
     { ic: '🩺', title: 'تنظیمات ← سلامت سیستم', sub: 'تنظیمات', run: () => { S.setOpen = 'health'; go('set'); } },
     { ic: '🧾', title: 'تنظیمات ← لاگ فعالیت (Audit)', sub: 'تنظیمات', run: () => { S.setOpen = 'audit'; go('set'); } },
-    { ic: '👥', title: 'تنظیمات ← همکاران و نقش‌ها', sub: 'تنظیمات', run: () => { S.setOpen = 'staff'; go('set'); } },
-    { ic: '📍', title: 'تنظیمات ← IP مجاز مدیریت', sub: 'تنظیمات', run: () => { S.setOpen = 'allowip'; go('set'); } },
-    { ic: '⏸', title: 'توقف یا ادامه‌ی فروش', sub: 'تنظیمات', run: () => { S.setOpen = 'pause'; go('set'); } },
+    { ic: '👥', title: 'تنظیمات ← همکاران و نقش‌ها', sub: 'تنظیمات', f: 'ui_staff', run: () => { S.setOpen = 'staff'; go('set'); } },
+    { ic: '📍', title: 'تنظیمات ← IP مجاز مدیریت', sub: 'تنظیمات', f: 'ui_allowip', run: () => { S.setOpen = 'allowip'; go('set'); } },
+    { ic: '⏸', title: 'توقف یا ادامه‌ی فروش', sub: 'تنظیمات', f: 'ui_pause', run: () => { S.setOpen = 'pause'; go('set'); } },
     { ic: '🔒', title: 'تنظیمات ← SSL و پورت وب‌پنل', sub: 'تنظیمات', run: () => { S.setOpen = 'ssl'; go('set'); } },
     { ic: '🙈', title: 'تغییر حالت حریم خصوصی (تار کردن مبالغ)', sub: 'میانبر', run: () => { const pb = $('#privbtn'); if (pb) pb.click(); } },
     { ic: '⬇️', title: 'خروجی CSV کاربران', sub: 'کاربران · میان‌بر Ctrl+E', run: () => { if (window.RB_EXPORT_USERS) window.RB_EXPORT_USERS(); else toast('ابتدا به تب کاربران بروید.', true); } },
@@ -2309,7 +2311,7 @@ function openCmdPalette() {
   const close = () => { document.removeEventListener('keydown', onK, true); back.remove(); };
   const paint = (users = []) => {
     const q = inp.value.trim().toLowerCase();
-    const cmds = baseCmds.filter(c => !q || c.title.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q));
+    const cmds = baseCmds.filter(c => !c.f || feat(c.f)).filter(c => !q || c.title.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q));
     curItems = [];
     const nodes = [];
     if (users.length) {
@@ -2709,12 +2711,16 @@ const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربرا
 
 const NAV_SEC = { create: 'عملیات', tpl: 'مدیریت', set: 'سیستم' };                         // عنوان بخش‌ها (فقط در سایدبار دسکتاپ دیده می‌شود)
 const NAV_ORD = { home: 1, create: 2, users: 3, tools: 3, tpl: 5, shop: 6, set: 8 };                    // ترتیب سایدبار: داشبورد اول
+/* قابلیت‌های قابل خاموش کردن: تنظیمات ← قابلیت‌ها و منو (پیش‌فرض: همه روشن) */
+const feat = k => !(S.st && S.st.defaults && S.st.defaults[k] === false);
+const navTabs = () => TABS.filter(x => x[0] !== 'tools' || feat('ui_tools'));
 function renderNav() {
-  const nav = $('#nav'); nav.style.setProperty('--n', TABS.length);
+  const tabs = navTabs();
+  const nav = $('#nav'); nav.style.setProperty('--n', tabs.length);
   window.RBUI = window.RBUI || { tabs: [], goto: null };
-  window.RBUI.tabs = TABS; window.RBUI.goto = k => go(k);
+  window.RBUI.tabs = tabs; window.RBUI.goto = k => go(k);
   const bd = n => h('i', { class: 'nbadge' }, n > 99 ? '99+' : String(n));
-  const items = TABS.map(([k, ic, t]) => {
+  const items = tabs.map(([k, ic, t]) => {
     const b = h('button', { class: S.tab === k ? 'on' : '', type: 'button', 'data-k': k, onclick: () => go(k), 'aria-current': S.tab === k ? 'page' : null,
       'aria-label': t + (k === 'set' && S.pend ? ` (${S.pend} درخواست)` : '') + (k === 'shop' && S.shopPend ? ` (${S.shopPend} مورد)` : '') },
       svgIcon(ic), t, k === 'set' && S.pend ? bd(S.pend) : null, k === 'shop' && S.shopPend ? bd(S.shopPend) : null);
@@ -2722,7 +2728,7 @@ function renderNav() {
   });
   const secs = [['create', 0], ['tpl', 4], ['set', 7]].map(([k, o]) => { const d = h('div', { class: 'nv-sec' }, NAV_SEC[k]); d.style.order = o; return d; });
   nav.replaceChildren(...secs, ...items);
-  const cur = TABS.find(x => x[0] === S.tab), pt = $('#pgtitle');
+  const cur = tabs.find(x => x[0] === S.tab), pt = $('#pgtitle');
   if (pt && cur) { const s = pt.querySelector('span'); if (s) s.textContent = cur[2] === 'خانه' ? 'داشبورد' : cur[2]; }
 }
 /* درخواست‌های افزایش موجودی نماینده: اعلان بالای صفحه + عدد روی «تنظیمات» (هر ۳۰ ثانیه و بعد از هر تأیید/رد) */
@@ -2948,19 +2954,22 @@ function accessCards() {
   return { staff, ip, pause };
 }
 /* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
-const UI_VERSION = '3.2';
-const goTool = id => { S.toolAt = id; go('tools'); };
+const UI_VERSION = '3.3';
+const goTool = (id, set) => { if (feat('ui_tools')) { S.toolAt = id; go('tools'); } else { S.setOpen = set; go('set'); } };   // «ابزار» خاموش است: همان بخش در تنظیمات باز می‌شود
 function quickStrip() {
-  const b = (ic, t, id) => h('button', { type: 'button', onclick: () => goTool(id) }, h('span', {}, ic), t);
-  const pz = b('⏯', 'توقف فروش', 't-pause');
+  if (!feat('ui_strip')) return null;
+  const b = (ic, t, id, set) => h('button', { type: 'button', onclick: () => goTool(id, set) }, h('span', {}, ic), t);
+  const rest = [b('💾', 'بکاپ', 't-ops', 'backup'), b('🩺', 'سلامت', 't-ops', 'health')];
+  if (!feat('ui_pause')) return h('div', { class: 'qstrip', style: 'grid-template-columns:repeat(2,1fr)' }, ...rest);
+  const pz = b('⏯', 'توقف فروش', 't-pause', 'pause');
   api('/pause').then(p => { if (p.shop || p.rep) { pz.classList.add('warn'); pz.lastChild.textContent = 'فروش متوقف'; } }).catch(() => {});
-  return h('div', { class: 'qstrip' }, pz, b('💾', 'بکاپ', 't-ops'), b('🩺', 'سلامت', 't-ops'));
+  return h('div', { class: 'qstrip' }, pz, ...rest);
 }
 async function vTools() {
   const fa = n => (+n || 0).toLocaleString('fa-IR');
   /* وضعیت فروش */
   const swBox = h('div', {});
-  let pz = await api('/pause');
+  let pz = feat('ui_pause') ? await api('/pause') : {};
   const drawPause = () => swBox.replaceChildren(...[['shop', '🛒 فروشگاه'], ['rep', '🤝 خرید نماینده‌ها']].map(([k, t]) => {
     const b = h('button', { type: 'button', class: 'btn ' + (pz[k] ? 'pri' : 'bad') }, pz[k] ? '▶️ باز کردن' : '⏸ توقف');
     b.onclick = async () => {
@@ -2986,22 +2995,22 @@ async function vTools() {
     tile('📡', 'تست کانفیگ‌ها', 'بررسی اتصال همین حالا', async () => { const r = await api('/checker/run', 'POST'); if (r.skipped) throw new Error('تست انجام نشد؛ منبع کانفیگ را در خانه ← تحلیل تنظیم کنید.'); toast('✅ تست انجام شد'); go('home', 'ana'); }),
     tile('⬇️', 'خروجی کاربران', 'فایل CSV برای اکسل', async () => { window.open('/api/users/export.csv' + (S.panel ? '?panel=' + encodeURIComponent(S.panel) : ''), '_blank'); }),
     tile('💻', 'خروج بقیه‌ی دستگاه‌ها', 'فقط همین دستگاه می‌ماند', async () => { if (!await uiConfirm('همه‌ی دستگاه‌های دیگر از پنل خارج شوند؟', { title: '💻 خروج دستگاه‌ها', danger: true })) return; const r = await api('/sessions/revoke-others', 'POST', {}); toast(`✅ ${fa(r.revoked)} دستگاه خارج شد`); }),
-    tile('👥', 'همکاران', 'نقش مالی، پشتیبان، مشاهده‌گر', async () => { S.setOpen = 'staff'; go('set'); }),
-    tile('📍', 'IP مجاز', 'محدود کردن ورود مدیریت', async () => { S.setOpen = 'allowip'; go('set'); }));
+    feat('ui_staff') ? tile('👥', 'همکاران', 'نقش مالی، پشتیبان، مشاهده‌گر', async () => { S.setOpen = 'staff'; go('set'); }) : null,
+    feat('ui_allowip') ? tile('📍', 'IP مجاز', 'محدود کردن ورود مدیریت', async () => { S.setOpen = 'allowip'; go('set'); }) : null);
   /* نماینده‌ها و فعالیت‌ها */
   const reps = h('div', {}), log = h('div', { class: 'tlog' });
   const bad = box => e => box.replaceChildren(h('p', { class: 'err' }, e.message));
-  api('/reps').then(r => { const L = [...r.reps].sort((a, b) => a.balance - b.balance);
+  if (feat('ui_reps')) api('/reps').then(r => { const L = [...r.reps].sort((a, b) => a.balance - b.balance);
     reps.replaceChildren(...(L.length ? [h('p', { class: 'hint' }, `جمع موجودی: ${fa(L.reduce((s, x) => s + x.balance, 0))} تومان · کم‌موجودی‌ها اول`),
       ...L.slice(0, 8).map(x => h('button', { type: 'button', class: 'soon', onclick: () => { S.setOpen = 'reps'; go('set'); } }, h('b', {}, (x.blocked ? '⛔ ' : x.locked ? '🔒 ' : '') + (x.label || x.name)), h('small', { class: 'balval-t' }, fa(x.balance) + ' تومان')))] : [h('p', { class: 'hint' }, 'هنوز نماینده‌ای ندارید.')])); }).catch(bad(reps));
-  api('/audit?limit=8').then(r => log.replaceChildren(...(r.items.length ? r.items.map(x => h('div', { class: 'soon', style: 'cursor:default' }, h('span', {}, x.action, h('small', {}, x.actor || '')), h('small', {}, new Date(x.ts * 1000).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })))) : [h('p', { class: 'hint' }, 'رویدادی ثبت نشده.')]))).catch(bad(log));
+  if (feat('ui_log')) api('/audit?limit=8').then(r => log.replaceChildren(...(r.items.length ? r.items.map(x => h('div', { class: 'soon', style: 'cursor:default' }, h('span', {}, x.action, h('small', {}, x.actor || '')), h('small', {}, new Date(x.ts * 1000).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })))) : [h('p', { class: 'hint' }, 'رویدادی ثبت نشده.')]))).catch(bad(log));
   const card = (id, t, ...n) => h('div', { class: 'card', id }, h('h2', {}, t), ...n);
-  mount(card('t-ops', 'عملیات یک‌کلیکی', ops, out), card('t-pause', 'وضعیت فروش', swBox),
-    card('t-reps', 'موجودی نماینده‌ها', reps), card('t-log', 'آخرین فعالیت‌ها', log), h('p', { class: 'hint', style: 'text-align:center' }, 'نسخه‌ی پنل: ' + UI_VERSION));
+  mount(card('t-ops', 'عملیات یک‌کلیکی', ops, out), feat('ui_pause') ? card('t-pause', 'وضعیت فروش', swBox) : null,
+    feat('ui_reps') ? card('t-reps', 'موجودی نماینده‌ها', reps) : null, feat('ui_log') ? card('t-log', 'آخرین فعالیت‌ها', log) : null, h('p', { class: 'hint', style: 'text-align:center' }, 'نسخه‌ی پنل: ' + UI_VERSION));
   const at = S.toolAt; S.toolAt = '';
   if (at) setTimeout(() => { const e = document.getElementById(at); if (e) window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 76, behavior: 'smooth' }); }, 60);
 }
-const VIEWS = { tools: () => vTools(), create: async () => { await vCreate(); if (!S.staff && hasPanel()) $('#view').prepend(quickStrip()); }, users: () => vUsers(), home: () => vHome(S.homeTab === 'ana' ? 'ana' : 'home'), tpl: () => vTpl(), shop: () => vShop(), set: () => vSet() };
+const VIEWS = { tools: () => vTools(), create: async () => { await vCreate(); const qs = !S.staff && hasPanel() ? quickStrip() : null; if (qs) $('#view').prepend(qs); }, users: () => vUsers(), home: () => vHome(S.homeTab === 'ana' ? 'ana' : 'home'), tpl: () => vTpl(), shop: () => vShop(), set: () => vSet() };
 let _going = false, _next = null;
 const REMEMBER_TAB = false;      // false = مثل قبل: هر بار که پنل باز یا رفرش می‌شود روی «ساخت» می‌آید؛ true = همان تبِ قبلی باز شود
 function saveTab(tab) {
@@ -3029,7 +3038,7 @@ async function renderTab(tab) {
   window.scrollTo(0, 0);
 }
 async function go(tab, sub) {
-  if (!VIEWS[tab]) tab = 'home';
+  if (!VIEWS[tab] || (tab === 'tools' && !feat('ui_tools'))) tab = 'home';
   if (tab === 'home') S.homeTab = sub || (S.tab !== 'home' ? 'home' : (S.homeTab || 'home'));      // ورود از تب دیگر: همیشه «خانه»؛ «تحلیل» زیرتبِ داخل خانه است
   S.tab = tab; renderNav(); saveTab(tab);
   if (_going) { _next = tab; return; }
@@ -3163,14 +3172,14 @@ async function vCreate() {
   if (S.last) showResults(out, S.last);
 }
 function showResults(box, r) {
-  const links = r.ok.map(u => `${u.username} | ${u.sub}`).join('\n');
+  const links = r.ok.map(u => `${u.username} | ${u.sub}`).join('\n'), solo = r.ok.length === 1 ? r.ok[0] : null;   // یک اکانت: QR به‌جای txt
   box.replaceChildren(
     h('div', { class: 'card' }, h('h2', {}, `✅ ${r.ok.length} اکانت ساخته شد` + (r.panelName && S.st.panels.length > 1 ? ` روی «${r.panelName}»` : '') + (r.failed.length ? ` — ⚠️ ${r.failed.length} ناموفق` : '')),
       r.value ? h('p', { class: 'hint' }, `💰 ارزش فروش این ساخت: ${r.value.toLocaleString('fa-IR')} تومان`) : null,
       r.failed.slice(0, 20).map(f => h('p', { class: 'err' }, `${f.username}: ${f.reason}`)),
       r.ok.length ? h('div', { class: 'btns' },
-        h('button', { class: 'btn', onclick: () => copy(r.ok.map(u => u.sub).join('\n')) }, '📋 کپی همه لینک‌ها'),
-        h('button', { class: 'btn', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([links], { type: 'text/plain' })), download: `${r.ok[0].username}_subs.txt` }); a.click(); } }, '💾 دانلود txt')) : null),
+        h('button', { class: 'btn', onclick: () => copy(r.ok.map(u => u.sub).join('\n')) }, solo ? '📋 کپی لینک' : '📋 کپی همه لینک‌ها'),
+        solo ? h('button', { class: 'btn', type: 'button', onclick: () => solo.sub ? openQrModal(solo.username, solo.sub) : toast('لینک اشتراک موجود نیست.', true) }, '🖼 QR Code') : h('button', { class: 'btn', onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([links], { type: 'text/plain' })), download: `${r.ok[0].username}_subs.txt` }); a.click(); } }, '💾 دانلود txt')) : null),
     r.ok.map(u => {
       const q = h('div');
       return h('div', { class: 'item' }, h('div', { class: 'body', style: 'border:0;padding-top:12px' },
@@ -5197,6 +5206,20 @@ async function vSet() {
     h('div', { class: 'btns' }, (() => { const b = h('button', { class: 'btn pri' }, 'ذخیره پیش‌فرض‌ها');
       b.onclick = () => run(b, async () => { const body = {}; for (const k in dfBoxes) body[k] = dfBoxes[k].checked;
         await api('/defaults', 'POST', body); toast('✅ پیش‌فرض‌ها ذخیره شد'); S.setOpen = 'defaults'; await refreshState(); renderAlert(); await vSet(); }); return b; })()));
+  /* قابلیت‌ها و منو: روشن/خاموش کردن بخش‌های تازه */
+  const FT_ITEMS = [
+    ['📱 منو و میان‌بر', [['ui_tools', '🧰 گزینه‌ی «ابزار» در منوی پایین'], ['ui_strip', '⚡ نوار میان‌بر بالای «ساخت» و «خانه»']]],
+    ['🧩 بخش‌ها', [['ui_pause', '⏸ توقف موقت فروش'], ['ui_reps', '💰 موجودی نماینده‌ها در «ابزار»'], ['ui_log', '🧾 آخرین فعالیت‌ها در «ابزار»'], ['ui_staff', '👥 همکاران'], ['ui_allowip', '📍 IP مجاز مدیریت']]],
+    ['🤖 ربات تلگرام', [['bot_extra', '🤝 دکمه‌های نماینده‌ها، فعالیت‌ها، سلامت، بکاپ فوری و توقف فروش']]]];
+  const ftBoxes = {};
+  const ftSave = h('button', { class: 'btn pri', type: 'button' }, 'ذخیره');
+  ftSave.onclick = () => run(ftSave, async () => { const body = {}; for (const k in ftBoxes) body[k] = ftBoxes[k].checked;
+    await api('/defaults', 'POST', body); toast('✅ ذخیره شد'); S.setOpen = 'features'; await refreshState(); renderNav(); await vSet(); });
+  const ftCard = h('div', { class: 'card' }, h('h2', {}, '🧩 قابلیت‌ها و منو'),
+    h('p', { class: 'hint' }, 'هر کدام را نمی‌خواهید خاموش کنید تا از منو و صفحه‌ها پنهان شود. هر وقت خواستید از همین‌جا روشن می‌شود.'),
+    ...FT_ITEMS.flatMap(([title, rows]) => [h('div', { class: 'psec' }, h('b', {}, title)), ...rows.map(([k, label]) => { ftBoxes[k] = h('input', { type: 'checkbox', checked: feat(k) }); return alLabel(ftBoxes[k], label); })]),
+    h('p', { class: 'hint' }, 'خاموش کردن فقط نمایش را برمی‌دارد: همکاران ثبت‌شده، IPهای مجاز و توقف فروشِ فعال سر جای خود می‌مانند.'),
+    h('div', { class: 'btns' }, ftSave));
   const AU = { cat: 'all', q: '', off: 0, total: 0, day: '' };
   const AU_CATS = [['all', 'همه'], ['wallet', '💰 کیف پول'], ['rep', '🤝 نماینده‌ها'], ['user', '👥 کاربران'], ['del', '🗑 حذف‌ها'], ['sys', '⚙️ تنظیمات']];
   const AU_ICON = { wallet: '💰', rep: '🤝', user: '👥', del: '🗑', sys: '⚙️' };
@@ -5774,13 +5797,14 @@ async function vSet() {
     drawer('price', '💰', 'قیمت‌ها و فروش', 'لیست · هزینه', strip(priceCard)),
     drawer('newuser', '🆕', 'کاربر جدید', `پیش‌فرض: ${c.default_prefix}`, strip(h('div', { class: 'card' }, h('h2', {}, 'کاربر جدید'), field('اسم پیش‌فرض (پیشوند نام کاربری)', dpre),
       h('p', { class: 'hint' }, 'در فرم «ساخت اکانت» همین اسم از قبل پر می‌شود و شماره‌ی بعدی خودکار پیدا می‌شود. فقط حرف انگلیسی، عدد و _ (مثلاً MS_).'), h('div', { class: 'btns' }, saveDp)))),
+    drawer('features', '🧩', 'قابلیت‌ها و منو', 'روشن و خاموش کردن «ابزار» و بخش‌های تازه', strip(ftCard)),
     drawer('defaults', '⚙️', 'پیش‌فرض‌ها', 'ارسال به تلگرام · تمدید · …', strip(dfCard)),
     drawer('unpaid', '💸', 'تمدید واریز نشده', `${c.unpaid_hours} ساعت${c.unpaid_count ? ` · ${c.unpaid_count} در انتظار` : ''}`, strip(h('div', { class: 'card' }, h('h2', {}, 'تمدید واریز نشده'), field('مهلت پیش‌فرض تا غیرفعال‌سازی خودکار (ساعت)', upHrs),
       h('p', { class: 'hint' }, 'موقع تمدید گزینه‌ی «واریز نشده» را بزنید؛ اگر تا پایان مهلت «✅ واریز شد» نزنید، کاربر خودکار غیرفعال می‌شود (چک هر ۱ دقیقه توسط ربات، و پیام به ادمین‌ها). مهلت را موقع هر تمدید هم می‌توانید جداگانه تغییر دهید.'), h('div', { class: 'btns' }, saveUp)))),
-    drawer('pause', '⏸', 'توقف موقت فروش', 'فروشگاه · نماینده‌ها', strip(ac.pause)),
+    feat('ui_pause') || S.setOpen === 'pause' ? drawer('pause', '⏸', 'توقف موقت فروش', 'فروشگاه · نماینده‌ها', strip(ac.pause)) : null,
     h('div', { class: 'grp' }, '🛡 امنیت'),
-    drawer('staff', '👥', 'همکاران', 'نقش مالی · پشتیبان · مشاهده‌گر', strip(ac.staff)),
-    drawer('allowip', '📍', 'IP مجاز مدیریت', 'محدود کردن ورود', strip(ac.ip)),
+    feat('ui_staff') ? drawer('staff', '👥', 'همکاران', 'نقش مالی · پشتیبان · مشاهده‌گر', strip(ac.staff)) : null,
+    feat('ui_allowip') ? drawer('allowip', '📍', 'IP مجاز مدیریت', 'محدود کردن ورود', strip(ac.ip)) : null,
     drawer('security', '🛡', 'امنیت ورود', c.totp ? 'ورود دومرحله‌ای روشن' : '⚠️ ورود دومرحله‌ای خاموش', strip(securityCard)),
     drawer('sessions', '🖥', 'دستگاه‌های واردشده', 'نشست‌های فعال · خروج از دستگاه‌ها', strip(h('div', { class: 'card' }, h('h2', {}, 'دستگاه‌های واردشده'), sessBox))),
     drawer('pw', '🔑', 'رمز وب‌پنل', `کاربر: ${c.web_user}`, strip(h('div', { class: 'card' }, h('h2', {}, `رمز وب‌پنل (کاربر: ${c.web_user})`), field('رمز فعلی (برای تأیید هویت)', curPw), field('رمز جدید', wp), h('div', { class: 'btns' }, saveW)))),

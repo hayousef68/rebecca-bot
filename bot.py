@@ -97,14 +97,19 @@ def main_kb() -> M:
         return M([[B("➕ افزودن پنل ربکا", callback_data="pn:new")]])
     pid = cfg["active_panel"]
     pn = get_panel(cfg, pid)
+    paused = any(cfg["pause"][k] for k in ("shop", "rep"))
+    extra = []
+    if cfg["defaults"].get("bot_extra", True):
+        extra = [[B("🤝 نماینده‌ها", callback_data="x:reps"), B("🧾 فعالیت‌های اخیر", callback_data="x:audit")],
+                 [B("🩺 سلامت سیستم", callback_data="x:health"), B("💾 بکاپ فوری", callback_data="x:backup")]]
+    if extra or paused:                       # تا وقتی فروش متوقف است، دکمه‌ی ادامه پنهان نمی‌شود
+        extra.append([B("▶️ ادامه‌ی فروش (متوقف است)" if paused else "⏸ توقف موقت فروش", callback_data="x:pause")])
     return M([
         [B("⚡ ساخت سریع", callback_data="c:quick"), B("🎯 ساخت با انتخاب تمپلت", callback_data="c:pick")],
         [B("🔍 جستجو و مدیریت کاربر", callback_data="search"), B("📋 لیست کاربران", callback_data="l:all:0")],
         [B("⚙️ تمپلت‌ها", callback_data="t:menu"), B("📊 وضعیت سرور", callback_data="stats")],
         [B("📥 خروجی لینک‌ها", callback_data="export")],
-        [B("🤝 نماینده‌ها", callback_data="x:reps"), B("🧾 فعالیت‌های اخیر", callback_data="x:audit")],
-        [B("🩺 سلامت سیستم", callback_data="x:health"), B("💾 بکاپ فوری", callback_data="x:backup")],
-        [B("▶️ ادامه‌ی فروش (متوقف است)" if any(cfg["pause"][k] for k in ("shop", "rep")) else "⏸ توقف موقت فروش", callback_data="x:pause")],
+        *extra,
         [B("📈 گزارش فروش امروز", callback_data="rp:today"), B("📈 دیروز", callback_data="rp:yday")],
         [B(f"🖥 پنل‌ها (فعال: {pn['name']})", callback_data="pn:list"), B("🗄 اتصال دیتابیس", callback_data="db:start")],
     ])
