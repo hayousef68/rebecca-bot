@@ -36,18 +36,19 @@ MATRIX: dict[str, set[str]] = {
 _R = lambda m, p, a: (m, re.compile(p), a)          # noqa: E731
 ROUTES = [
     # --- فقط‌خواندنی
-    _R("GET", r"^/api/(me|state|defaults|services|stats|live|health|checker)$", "health.read"),
-    _R("GET", r"^/api/(users|next-name|qr)$", "users.read"),
+    _R("GET", r"^/api/(me|state|defaults|services|service-counts|stats|live|health|checker|pause)$", "health.read"),
+    _R("GET", r"^/api/(users|next-name|qr|labels|expiring)$", "users.read"),
     _R("GET", r"^/api/user/[^/]+/history$", "users.read"),
     _R("GET", r"^/api/report(/[a-z]+)?$", "reports.read"),
+    _R("GET", r"^/api/sales/target$", "reports.read"),
     _R("GET", r"^/api/reps$", "reps.read"),
     _R("GET", r"^/api/reps/[^/]+/log$", "reps.read"),
     _R("GET", r"^/api/topups/pending$", "reps.read"),
-    _R("GET", r"^/api/shop/(summary|orders|customers|plans|codes)(/[^/]+)?$", "shop.read"),
+    _R("GET", r"^/api/shop/(summary|orders|customers|plans|codes)(/[^/]+(/receipt)?)?$", "shop.read"),
     _R("GET", r"^/api/audit(/export)?$", "audit.read"),
     # --- نوشتن کاربر (حذف کاربر و عملیات دسته‌ای فقط مالک)
     _R("POST", r"^/api/create$", "users.write"),
-    _R("POST", r"^/api/user/[^/]+/(renew|save|note|service|next-plans|unpaid|paid|undo)$", "users.write"),
+    _R("POST", r"^/api/user/[^/]+/(renew|save|note|service|next-plans|unpaid|paid|undo|labels)$", "users.write"),
     _R("POST", r"^/api/user/[^/]+/(reset|revoke|toggle|edit)$", "users.write"),
     # --- مالی
     _R("POST", r"^/api/reps/[^/]+/wallet$", "wallet.write"),

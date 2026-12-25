@@ -182,6 +182,8 @@ def _build_order(c: dict, uid: int, kind: str, plan_id: str = "", amount: int = 
         raise ValueError("ابتدا /start را بزنید.")
     if cu["banned"]:
         raise ValueError("دسترسی شما محدود شده است.")
+    if kind != "topup" and C.paused("shop", c):              # سفارش‌های ثبت‌شده‌ی قبلی همچنان انجام می‌شوند
+        raise ValueError(C.paused("shop", c))
     if kind not in KIND_FA:
         raise ValueError("نوع سفارش نامعتبر است.")
     if sum(1 for o in s["orders"] if o["uid"] == uid and o["status"] in ("new", "pending")) >= MAX_OPEN:

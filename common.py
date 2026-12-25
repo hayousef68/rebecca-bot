@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import copy
 import hashlib
 import html
@@ -27,10 +28,17 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+import secretbox
+from store import LIST_SECTIONS, Store, StoreError, dumps as _dumps, ledger_rows
+
 log = logging.getLogger("rebecca")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.environ.get("REBECCA_CONFIG") or os.path.join(BASE_DIR, "config.json")
+# پایگاه داده کنار config.json می‌نشیند؛ CONFIG_FILE فقط مسیر مرجع (پوشه، قفل، نقاط بازیابی) و مبدأ مهاجرت نسخه‌ی قبلی است
+DB_FILE = os.environ.get("REBECCA_DB") or (
+    os.path.join(os.path.dirname(os.path.abspath(CONFIG_FILE)), "rebecca.db") if os.path.basename(CONFIG_FILE) == "config.json"
+    else os.path.splitext(os.path.abspath(CONFIG_FILE))[0] + ".db")
 GB = 1024 ** 3
 REP_NOTE_MAX = 100
 WALLET_LOG_MAX = 100
@@ -38,6 +46,10 @@ TOPUP_MAX = 300
 WALLET_INCOME_MAX = 20000
 WALLET_TX_MAX = 5000
 REP_SALES_MAX = 50000
+STAFF_PREFIX = "staff:"          # «:» در نام کاربری مجاز نیست؛ با نام مالک یا نماینده تداخل ندارد
+STAFF_ROLES = ("finance", "support", "viewer")
+REP_NAME_RE = re.compile(r"[A-Za-z0-9_.-]{3,32}")
+ACTOR: contextvars.ContextVar[str] = contextvars.ContextVar("actor", default="")      # همکاری که درخواست جاری را فرستاده؛ برای لاگ فعالیت
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,32}$")
 
 DEFAULT_TEMPLATES = {
@@ -132,12 +144,13 @@ DEFAULT_CFG = {
 
 # ───────────────────────────── کانفیگ ─────────────────────────────
 _lock = threading.RLock()
-_cache = {"sig": None, "data": None}
+_cache = {"rev": None, "data": None, "raw": {}}
+_store = Store(DB_FILE)
 _flock_depth = 0
 
 
 class _CfgLock:
-    """قفل هم‌زمان برای نخ‌ها (RLock) و پروسه‌ها (flock). بدون آن، ربات و وب‌پنل می‌توانستند هم‌زمان config.json را بخوانند-تغییر دهند-بنویسند
+    """قفل هم‌زمان برای نخ‌ها (RLock) و پروسه‌ها (flock). بدون آن، ربات و وب‌پنل می‌توانستند هم‌زمان تنظیمات را بخوانند-تغییر دهند-بنویسند
     و یکی تغییر دیگری (مثلاً موجودی کیف پول) را ناخواسته برگردانَد. قفل تودرتو (re-entrant) است."""
 
     def __enter__(self):
@@ -151,7 +164,6 @@ class _CfgLock:
                 except OSError:
                     pass
                 fcntl.flock(self.fh, fcntl.LOCK_EX)
-                _cache["data"] = None          # شاید پروسه‌ی دیگر چیزی نوشته باشد؛ حتماً از دیسک بخوان
             _flock_depth += 1
         except BaseException:
             _lock.release()
@@ -415,6 +427,46 @@ def _normalize_shop(raw) -> dict:
     return s
 
 
+def _clean_nets(v) -> list[str]:
+    import ipaddress
+    out = []
+    for x in v if isinstance(v, (list, tuple)) else []:
+        try:
+            out.append(str(ipaddress.ip_network(str(x).strip(), strict=False)))
+        except ValueError:
+            continue
+    return list(dict.fromkeys(out))[:50]
+
+
+def ip_allowed(ip: str) -> bool:
+    """فهرست خالی = همه مجازند. خود سرور (loopback) همیشه مجاز است."""
+    import ipaddress
+    nets = load_config_ro()["security"]["allow_ips"]
+    if not nets:
+        return True
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    a = getattr(a, "ipv4_mapped", None) or a
+    return a.is_loopback or any(a in ipaddress.ip_network(n) for n in nets)
+
+
+# ───────────────────────────── توقف موقت فروش ─────────────────────────────
+def paused(kind: str, cfg: dict | None = None) -> str:
+    """متن توقف برای مشتری/نماینده؛ خالی = فروش باز است. kind: shop | rep"""
+    p = (cfg or load_config_ro())["pause"]
+    return (p["note"] or "فروش موقتاً متوقف است؛ لطفاً کمی بعد دوباره امتحان کنید.") if p[kind] else ""
+
+
+def set_pause(shop: bool | None = None, rep: bool | None = None, note: str | None = None) -> dict:
+    def mut(c):
+        for k, v in (("shop", shop), ("rep", rep), ("note", note)):
+            if v is not None:
+                c["pause"][k] = v
+    return update_config(mut)["pause"]
+
+
 def _normalize(data: dict) -> dict:
     cfg = copy.deepcopy(DEFAULT_CFG)
     if isinstance(data, dict):
@@ -468,7 +520,14 @@ def _normalize(data: dict) -> dict:
         thr = max(0, int(sec.get("wallet_code_threshold", 2000000)))
     except (TypeError, ValueError):
         thr = 2000000
-    cfg["security"] = {"wallet_code_threshold": thr}
+    cfg["security"] = {"wallet_code_threshold": thr, "allow_ips": _clean_nets(sec.get("allow_ips"))}
+    ps = cfg.get("pause") if isinstance(cfg.get("pause"), dict) else {}
+    cfg["pause"] = {"shop": bool(ps.get("shop")), "rep": bool(ps.get("rep")), "note": str(ps.get("note") or "")[:200]}
+    cfg["staff"] = {str(k): {"label": str(v.get("label") or "")[:40], "role": v["role"], "salt": str(v.get("salt") or ""), "hash": str(v["hash"]),
+                             **({"iter": v["iter"]} if v.get("iter") else {}), "totp": str(v.get("totp") or ""), "totp_last": int(v.get("totp_last") or 0),
+                             "blocked": bool(v.get("blocked")), "created": int(v.get("created") or 0)}
+                    for k, v in (cfg.get("staff") if isinstance(cfg.get("staff"), dict) else {}).items()
+                    if isinstance(v, dict) and v.get("role") in STAFF_ROLES and v.get("hash") and REP_NAME_RE.fullmatch(str(k))}
     cfg["login_log"] = [{"ts": float(x.get("ts") or 0), "ip": str(x.get("ip") or "")[:64], "user": str(x.get("user") or "")[:60], "ok": bool(x.get("ok")), "why": str(x.get("why") or "")[:60]}
                         for x in (cfg.get("login_log") if isinstance(cfg.get("login_log"), list) else []) if isinstance(x, dict)][-300:]
     ssl_cfg = copy.deepcopy(DEFAULT_CFG["ssl"])
@@ -676,35 +735,91 @@ def _copy_cfg(d: dict) -> dict:
     return out
 
 
+def _parse_sections(raw: dict[str, str]) -> dict:
+    return secretbox.reveal({k: json.loads(v) for k, v in raw.items()}, CONFIG_FILE)
+
+
+def _assemble(raw: dict[str, str], lists: dict[str, list]) -> dict:
+    """لیست‌های بزرگ قبلاً پاک‌سازی شده‌اند و دوباره پیمایش نمی‌شوند؛ فقط بخش‌های کوچک نرمال می‌شوند."""
+    return {**_normalize({k: json.loads(v) for k, v in raw.items()}), **lists}
+
+
+_LIST_CAPS = {"rep_sales": REP_SALES_MAX, "wallet_income": WALLET_INCOME_MAX, "wallet_tx": WALLET_TX_MAX, "audit_log": AUDIT_MAX, "login_log": 300}
+
+
+def _list_patch(name: str, cur: list, new: list) -> dict:
+    """تفاوت دو لیست: حذف از ابتدا (drop)، تغییر درجا (edits) و افزودن به انتها (tail)؛ اگر شباهتی نبود کل لیست (full)."""
+    full = _normalize({name: new})[name] if not cur or not new else None
+    if full is None:
+        try:
+            i = cur.index(new[0])
+        except ValueError:
+            i = 0
+        n = len(cur) - i
+        ed = [j for j in range(min(n, len(new))) if cur[i + j] is not new[j] and cur[i + j] != new[j]]
+        if n > len(new) or len(ed) > 200:
+            full = _normalize({name: new})[name]
+        else:
+            fixed, tail = _normalize({name: [new[j] for j in ed]})[name], _normalize({name: new[n:]})[name]
+            if len(fixed) != len(ed):                                # نرمال‌سازی رکوردی را رد کرد
+                full = _normalize({name: new})[name]
+            else:
+                val = cur[i:]
+                for j, x in zip(ed, fixed):
+                    val[j] = x
+                extra = max(0, len(val) + len(tail) - _LIST_CAPS[name])
+                if extra <= len(val):
+                    edits = {j - extra: x for j, x in zip(ed, fixed) if j >= extra}
+                    return {"value": val[extra:] + tail, "was": len(cur), "drop": i + extra, "edits": edits, "tail": tail}
+                full = (val + tail)[-_LIST_CAPS[name]:]
+    return {"value": full}
+
+
+def _migrate_json() -> None:
+    """اولین اجرای نسخه‌ی جدید: config.json موجود یک‌بار وارد پایگاه داده و سپس کنار گذاشته می‌شود (حذف نمی‌شود).
+    فایل خراب باعث توقف می‌شود؛ هیچ‌وقت با تنظیمات خالی جایگزین نمی‌شود."""
+    if not os.path.exists(CONFIG_FILE) or _store.rev():
+        return
+    with _CfgLock():
+        if _store.rev() or not os.path.exists(CONFIG_FILE):          # پروسه‌ی دیگر زودتر انجام داد
+            return
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("ساختار فایل درست نیست")
+        except (OSError, ValueError) as e:
+            raise StoreError(f"config.json خوانده نشد و مهاجرت انجام نشد؛ فایل دست‌نخورده ماند: {e}") from e
+        cfg = _normalize(data)
+        _store.write(secretbox.protect(cfg, CONFIG_FILE), ledger=ledger_rows({}, cfg))
+        kept = f"{CONFIG_FILE}.migrated-{time.strftime('%Y%m%d-%H%M%S')}"
+        os.replace(CONFIG_FILE, kept)
+        os.chmod(kept, 0o600)
+        log.info("مهاجرت به پایگاه داده انجام شد؛ فایل قبلی: %s", kept)
+
+
 def _cached_cfg() -> dict:
-    """کش را (در صورت تغییر فایل) تازه می‌کند و خودِ شیء کش را برمی‌گرداند (بدون کپی)."""
-    # مسیر سریع بدون قفل: اگر فایل عوض نشده، خواندن منتظر نویسنده‌ای که وسط fsync است نمی‌ماند (علت کندی صفحه‌ی فروشگاه/وب‌پنل
-    # وقتی ربات هم‌زمان می‌نویسد). نویسنده روی یک کپی کار می‌کند و کش را فقط بعد از جایگزینی فایل باطل می‌کند، پس دیدن نسخه‌ی قبلی تا آن لحظه درست است.
+    """کش را (در صورت تغییر نسخه‌ی پایگاه داده) تازه می‌کند و خودِ شیء کش را برمی‌گرداند (بدون کپی)."""
     data = _cache["data"]
-    if data is not None:
-        try:
-            st = os.stat(CONFIG_FILE)
-            if _cache["sig"] == (st.st_mtime_ns, st.st_size):
-                return data
-        except OSError:
-            if _cache["sig"] is None:
-                return data
+    if data is not None and _cache["rev"] == _store.rev():
+        return data
     with _lock:
-        try:
-            st = os.stat(CONFIG_FILE)
-            sig = (st.st_mtime_ns, st.st_size)
-        except OSError:
-            sig = None
-        if _cache["data"] is None or _cache["sig"] != sig:
-            data = {}
-            if sig is not None:
-                try:
-                    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                        data = json.load(f)
-                except (OSError, ValueError) as e:
-                    log.error("config.json قابل خواندن نیست: %s", e)
-            _cache["data"] = _normalize(data)
-            _cache["sig"] = sig
+        if _cache["data"] is None:
+            _migrate_json()
+        if _cache["data"] is None or _cache["rev"] != _store.rev():
+            since = _cache["rev"] or 0
+            rev, ch = _store.changes(since if since <= _store.rev() else 0)
+            keep = 0 < since <= rev
+            raw = dict(_cache["raw"]) if keep else {}
+            lists = {k: _cache["data"][k] for k in LIST_SECTIONS} if keep else dict.fromkeys(LIST_SECTIONS, [])
+            for k, v in ch.items():
+                if k in LIST_SECTIONS:
+                    lists[k] = _normalize({k: json.loads(v) if v else []})[k]
+                elif v is None:
+                    raw.pop(k, None)
+                else:                                                # متن باز (رمزگشایی‌شده) نگه داشته می‌شود تا مقایسه‌ی تغییر درست باشد
+                    raw[k] = _dumps(_parse_sections({k: v})[k])
+            _cache.update(data=_assemble(raw, lists), raw=raw, rev=rev)
         return _cache["data"]
 
 
@@ -719,28 +834,59 @@ def load_config() -> dict:
         return _copy_cfg(_cached_cfg())
 
 
-def save_config(cfg: dict) -> None:
-    """ذخیره اتمیک (نوشتن در فایل موقت و جایگزینی) با دسترسی 600."""
+def save_config(cfg: dict, force: bool = False) -> None:
+    """ذخیره‌ی اتمیک در پایگاه داده؛ فقط بخش‌های تغییرکرده نوشته می‌شوند. force: بازنویسی همه (برای چرخش کلید)."""
     with _CfgLock():
-        d = os.path.dirname(CONFIG_FILE) or "."
-        fd, tmp = tempfile.mkstemp(dir=d, prefix=".cfg-")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(json.dumps(cfg, ensure_ascii=False, separators=(",", ":")))     # فشرده و یک‌جا: چندین برابر سریع‌تر از json.dump با indent
-                f.flush()
-                os.fsync(f.fileno())          # قبل از جایگزینی روی دیسک بنشیند (قطع برق وسط تراکنش مالی)
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, CONFIG_FILE)
-        finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-        _cache["data"] = None
+        old = _cached_cfg()
+        raw = _cache["raw"]
+        txt = {k: _dumps(v) for k, v in cfg.items() if k not in LIST_SECTIONS}
+        changed = {k: cfg[k] for k, t in txt.items() if force or raw.get(k) != t}
+        patches = {k: _list_patch(k, old[k], cfg.get(k) or []) for k in LIST_SECTIONS if old[k] != (cfg.get(k) or [])}
+        removed = [k for k in raw if k not in txt]
+        if not changed and not removed and not patches:
+            return
+        led = ledger_rows(old, cfg) if "reps" in changed or "shop" in changed else []
+        rev = _store.write(secretbox.protect(changed, CONFIG_FILE), removed, led, patches)
+        fresh = {k: (t if k in changed else raw[k]) for k, t in txt.items()}
+        _cache.update(data=_assemble(fresh, {k: patches[k]["value"] if k in patches else old[k] for k in LIST_SECTIONS}), raw=fresh, rev=rev)
 
 
 def config_backup_bytes() -> bytes:
-    """محتوای فعلی config.json برای بکاپ."""
-    with open(CONFIG_FILE, "rb") as f:
-        return f.read()
+    """همه‌ی تنظیمات و داده به شکل JSON قابل‌حمل (سازگار با بکاپ‌های نسخه‌ی قبل). رازها رمزگشایی‌شده‌اند تا روی سرور دیگر هم بازیابی شود."""
+    return _dumps(load_config_ro()).encode("utf-8")
+
+
+def export_config(path: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".cfg-")
+    try:
+        with os.fdopen(fd, "wb") as f:                               # mkstemp دسترسی 600 می‌دهد
+            f.write(config_backup_bytes())
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def ledger_check(cfg: dict | None = None) -> dict:
+    """زنجیره‌ی دفتر کل را از اول بررسی و آخرین موجودی‌اش را با موجودی فعلی نماینده‌ها و مشتری‌ها مقایسه می‌کند."""
+    cfg = cfg or load_config_ro()
+    r = _store.verify_chain("ledger")
+    last = _store.last_balances() if r["ok"] else {}
+    now = {**{f"rep:{k}": int(v["balance"]) for k, v in cfg["reps"].items()},
+           **{f"cust:{k}": int(v.get("balance") or 0) for k, v in cfg["shop"]["customers"].items()}}
+    r["mismatch"] = [{"rid": k, "balance": b, "ledger": last.get(k, 0)} for k, b in now.items() if b != last.get(k, 0)] if r["ok"] else []
+    return r
+
+
+class _AuditChain:
+    @staticmethod
+    def verify() -> dict:
+        return _store.verify_chain("audit")
+
+
+_auditlog = _AuditChain()
 
 
 # ───────────────────────────── رمزنگاری بکاپ ─────────────────────────────
@@ -1106,6 +1252,7 @@ def preserve_security(new: dict, cur: dict) -> None:
             new["web"][k] = cur["web"][k]
     new["web"]["known_ips"] = cur["web"]["known_ips"]
     new["security"] = cur["security"]
+    new["staff"] = cur["staff"]                    # بکاپ قدیمی نباید همکار حذف‌شده یا مسدود را برگرداند
 
 
 # ─────────────────────── لاگ تلاش‌های ورود ───────────────────────
@@ -1178,7 +1325,12 @@ def parse_session(token: str) -> dict | None:
         if key is None or int(exp) < time.time():
             return None
         good = hmac.new(key, f"{user}|{exp}|{sid}".encode(), hashlib.sha256).hexdigest()
-        if hmac.compare_digest(sig, good) and secrets.compare_digest(user.encode(), str(load_config_ro()["web"].get("user", "admin")).encode()):
+        cfg = load_config_ro()
+        known = secrets.compare_digest(user.encode(), str(cfg["web"].get("user", "admin")).encode())
+        if user.startswith(STAFF_PREFIX):
+            st = cfg["staff"].get(user[len(STAFF_PREFIX):])
+            known = bool(st and not st["blocked"])
+        if hmac.compare_digest(sig, good) and known:
             return {"user": user, "exp": int(exp), "sid": sid}
     except (ValueError, AttributeError):
         pass
@@ -1192,7 +1344,6 @@ def check_session(token: str) -> str | None:
 
 
 # ───────────────────────────── نمایندگان ─────────────────────────────
-REP_NAME_RE = re.compile(r"[A-Za-z0-9_.-]{3,32}")
 REP_COOKIE_TTL = 12 * 3600
 
 
@@ -1699,6 +1850,73 @@ def set_rep_paid(rid: str, pid: str, username: str, paid: bool) -> bool:
     return bool(paid)
 
 
+# ───────────────────────────── همکاران وب‌پنل ─────────────────────────────
+def staff_list() -> list[dict]:
+    return [{"name": k, "label": v["label"], "role": v["role"], "blocked": v["blocked"], "totp": bool(v["totp"]), "created": v["created"]}
+            for k, v in load_config_ro()["staff"].items()]
+
+
+def staff_save(name: str, role: str, label: str = "", password: str = "", totp: bool | None = None, blocked: bool | None = None) -> dict:
+    """ساخت یا ویرایش همکار. رمز و کلید 2FA فقط در همین پاسخ برمی‌گردند."""
+    name = str(name).strip()
+    if not REP_NAME_RE.fullmatch(name):
+        raise ValueError("نام کاربری ۳ تا ۳۲ حرف انگلیسی، عدد یا _.- باشد.")
+    if role not in STAFF_ROLES:
+        raise ValueError("نقش نامعتبر است.")
+    if password and len(password) < 8:
+        raise ValueError("رمز حداقل ۸ کاراکتر باشد.")
+    out: dict = {"name": name}
+    new = name not in load_config_ro()["staff"]
+    if new and not password:
+        password = secrets.token_urlsafe(12)
+    hashed = hash_password(password) if password else {}
+
+    def mut(c):
+        if new and (name.lower() == str(c["web"].get("user", "admin")).lower() or _rep_find(c, name)
+                    or name.lower() in {k.lower() for k in c["staff"]}):
+            raise ValueError("این نام کاربری قبلاً استفاده شده است.")
+        s = c["staff"].setdefault(name, {"created": int(time.time()), "totp": "", "totp_last": 0, "blocked": False, "label": ""})
+        s.update(role=role, label=str(label).strip()[:40], **hashed)
+        if blocked is not None:
+            s["blocked"] = blocked
+        if totp is not None and totp != bool(s["totp"]):
+            s["totp"], s["totp_last"] = (totp_new_secret() if totp else ""), 0
+            if totp:
+                out.update(secret=s["totp"], uri=totp_uri(s["totp"], name))
+    update_config(mut)
+    if password:
+        out["password"] = password
+    return out
+
+
+def staff_delete(name: str) -> None:
+    def mut(c):
+        if c["staff"].pop(name, None) is None:
+            raise ValueError("همکار پیدا نشد.")
+    update_config(mut)
+
+
+def staff_login(name: str, pw: str) -> dict | None:
+    s = load_config_ro()["staff"].get(name)
+    if not s or not verify_password(pw, s):
+        return None
+    return {"name": name, **s}
+
+
+def staff_totp_use(name: str, code: str) -> bool:
+    """کد همکار؛ هر کد فقط یک‌بار پذیرفته می‌شود."""
+    ok = False
+
+    def mut(c):
+        nonlocal ok
+        s = c["staff"].get(name)
+        step = totp_match(s["totp"], str(code).strip()) if s and s["totp"] and not s["blocked"] else None
+        if step is not None and step > s["totp_last"]:
+            s["totp_last"], ok = step, True
+    update_config(mut)
+    return ok
+
+
 # ───────────────────────────── لاگ ممیزی ─────────────────────────────
 def audit_event(actor: str, action: str, target: str = "", details: str = "", amount: int | None = None, balance: int | None = None,
                 cat: str | None = None) -> None:
@@ -1710,7 +1928,7 @@ def audit_event(actor: str, action: str, target: str = "", details: str = "", am
     try:
         actor = str(actor or "نامشخص")
         if actor == "ادمین وب‌پنل":
-            actor = f"ادمین وب‌پنل ({load_config_ro().get('web', {}).get('user', 'admin')})"
+            actor = ACTOR.get() or f"ادمین وب‌پنل ({load_config_ro().get('web', {}).get('user', 'admin')})"
         elif actor in ("نماینده", "عملیات نماینده"):
             rep = load_config_ro().get("reps", {}).get(str(target), {})
             if rep:
@@ -2915,9 +3133,54 @@ def _cli(argv):
     po.add_argument("number", nargs="?", type=int, default=0)
     t_ = sp.add_parser("twofa")
     t_.add_argument("action", choices=["off", "status"])
+    un = sp.add_parser("unlock")
+    un.add_argument("--rep", required=True)
+    ex = sp.add_parser("export")
+    ex.add_argument("path", nargs="?", default="")
+    im = sp.add_parser("import")
+    im.add_argument("path")
+    sp.add_parser("rotate-keys")
+    ip_ = sp.add_parser("allowip")
+    ip_.add_argument("action", choices=["off", "status"])
     a = p.parse_args(argv)
 
     cfg = load_config()
+    if a.cmd == "unlock":
+        hit = _rep_find(cfg, a.rep)
+        if not hit:
+            sys.exit("نماینده پیدا نشد.")
+        unlock_rep(hit[0])
+        print(f"REP_UNLOCKED={hit[1]['name']}")
+        return
+    if a.cmd == "export":
+        dst = a.path or f"{CONFIG_FILE}.export-{time.strftime('%Y%m%d-%H%M%S')}"
+        export_config(dst)
+        print(f"EXPORTED={dst}")
+        return
+    if a.cmd == "import":
+        with open(a.path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("config"), dict):
+            data = data["config"]
+        if not isinstance(data, dict) or not set(data) & {"panels", "panel_url", "bot_token", "sales", "templates"}:
+            sys.exit("این فایل شبیه تنظیمات ربات نیست.")
+        safety = f"{CONFIG_FILE}.pre-restore-{time.strftime('%Y%m%d-%H%M%S')}"
+        export_config(safety)
+        save_config(_normalize(data))
+        print(f"IMPORTED={a.path}\nBACKUP={safety}")
+        return
+    if a.cmd == "rotate-keys":
+        with _CfgLock():
+            v = secretbox.rotate(CONFIG_FILE)
+            save_config(load_config(), force=True)
+        print(f"KEY_VERSION={v}")
+        return
+    if a.cmd == "allowip":
+        if a.action == "off":
+            cfg["security"]["allow_ips"] = []
+            save_config(cfg)
+        print("ALLOW_IPS=" + (",".join(cfg["security"]["allow_ips"]) or "off"))
+        return
     out = {}
     if a.cmd == "ssl":
         if a.action == "off":

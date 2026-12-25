@@ -316,11 +316,15 @@ def _apply_overrides(rows: list[dict], off: int, include_hidden: bool) -> list[d
 
 
 # ───────────────────────────── دیتابیس ─────────────────────────────
+class DBNotConfigured(RuntimeError):
+    """دیتابیس فروش هنوز وصل نشده است."""
+
+
 def _connect():
     import pymysql
     db = load_config()["sales"].get("db") or {}
     if not db.get("name"):
-        raise RuntimeError("اتصال دیتابیس تنظیم نشده؛ از /setdb استفاده کنید.")
+        raise DBNotConfigured("اتصال دیتابیس تنظیم نشده؛ از /setdb استفاده کنید.")
     return pymysql.connect(
         host=db.get("host", "127.0.0.1"), port=int(db.get("port", 3306)), user=db.get("user", ""),
         password=db.get("password", ""), database=db["name"], charset="utf8mb4",

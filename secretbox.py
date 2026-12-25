@@ -33,6 +33,7 @@ SECRET_PATHS: tuple[tuple[str, ...], ...] = (
     ("shop", "auto", "secret"),
     ("shop", "zp", "merchant"),
     ("sales", "db", "password"),
+    ("staff", "*", "totp"),
 )
 
 _mu = threading.RLock()
@@ -168,6 +169,8 @@ def _walk(node, path: tuple[str, ...], fn, trail: str):
     """نسخه‌ی کپی‌-هنگام-نوشتن: فقط ظرف‌های روی مسیر کپی می‌شوند؛ ورودی تغییر نمی‌کند."""
     head, rest = path[0], path[1:]
     if head == "*":
+        if isinstance(node, dict) and rest:
+            return {k: _walk(v, rest, fn, f"{trail}[{k}]") for k, v in node.items()}
         if not isinstance(node, list):
             return node
         out = []

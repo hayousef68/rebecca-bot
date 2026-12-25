@@ -13,7 +13,7 @@
 <title>پنل </title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{var t=localStorage.getItem("rb-theme");if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"midnight":"light";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("rb-theme")||"obsidian";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"obsidian":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14;
@@ -2028,6 +2028,42 @@ kbd {
   #bgfx i { animation: none !important; }
 }
 </style>
+<style id="design4">
+/* ───────── تم «ابسیدین» (پیش‌فرض تازه) و «مروارید» (روشن) ───────── */
+html[data-theme=obsidian] {
+  --bg: #0a0c0b; --s0: #101413; --s1: #151a19; --s2: #1f2725; --line: #29332f;
+  --tx: #eef4f1; --mu: #93a39c; --fg: #ffffff; --ac: #3ddc97; --ac2: #e7c26a; --ac-ink: #04140c;
+  --ok: #3ddc97; --bad: #ff7a7a; --warn: #f2b84b; --info: #7cc4ff;
+  color-scheme: dark;
+}
+html[data-theme=pearl] {
+  --bg: #f3f5f4; --s0: #fafbfb; --s1: #ffffff; --s2: #e7ecea; --line: #d5ddda;
+  --tx: #14201b; --mu: #5b6b64; --fg: #000000; --ac: #0b7a50; --ac2: #8a6410; --ac-ink: #ffffff;
+  --ok: #0b7a50; --bad: #c22f3d; --warn: #96640a; --info: #1c63b8;
+  color-scheme: light;
+}
+
+/* ───────── پوسته‌ی تازه: سطح‌های تخت، نوار پایین شناور ───────── */
+html:is([data-theme=obsidian], [data-theme=pearl]) body { background-image: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) :is(.card, .item) { background: var(--s1); border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) .btn.pri { background: var(--ac); color: var(--ac-ink); box-shadow: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) :is(.seg button.on, .chip.on, .logo) { background: var(--ac); color: var(--ac-ink); box-shadow: none; }
+html[data-staff] #notifbtn { display: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) .btn.pri:hover { filter: brightness(1.07); }
+html:is([data-theme=obsidian], [data-theme=pearl]) :is(.card, .sec) h2::before { background: var(--ac); box-shadow: none; }
+html:is([data-theme=obsidian], [data-theme=pearl]) header { background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--line); }
+html:is([data-theme=obsidian], [data-theme=pearl]):not(.desk) #nav {
+  left: 10px; right: 10px; width: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 18px;
+  border: 1px solid var(--line); background: var(--s1); box-shadow: 0 10px 30px -10px rgb(0 0 0 / .45);
+}
+:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.btn, .chip, nav button { touch-action: manipulation; }
+.soon { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 2px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--tx); font: inherit; text-align: start; cursor: pointer; }
+.soon:first-child { border-top: 0; }
+.soon small { color: var(--mu); }
+.pausebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid var(--warn); border-radius: 12px; }
+</style>
+
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -2206,7 +2242,7 @@ function openQrModal(name, sub, path) {
 function openCmdPalette() {
   if ($('#cmdpal')) return;
   const isRep = $('#psel').hidden && $('header h1') && $('header h1').textContent.includes('نماینده');
-  const baseCmds = isRep ? [] : [
+  const baseCmds = isRep || S.staff ? [] : [
     { ic: '➕', title: 'ساخت اکانت جدید', sub: 'تب ساخت', run: () => go('create') },
     { ic: '👥', title: 'لیست و جستجوی کاربران', sub: 'تب کاربران', run: () => go('users') },
     { ic: '📊', title: 'داشبورد و گزارش فروش', sub: 'تب خانه', run: () => go('home') },
@@ -2221,6 +2257,9 @@ function openCmdPalette() {
     { ic: '💻', title: 'تنظیمات ← دستگاه‌های واردشده (نشست‌های فعال)', sub: 'تنظیمات', run: () => { S.setOpen = 'sessions'; go('set'); } },
     { ic: '🩺', title: 'تنظیمات ← سلامت سیستم', sub: 'تنظیمات', run: () => { S.setOpen = 'health'; go('set'); } },
     { ic: '🧾', title: 'تنظیمات ← لاگ فعالیت (Audit)', sub: 'تنظیمات', run: () => { S.setOpen = 'audit'; go('set'); } },
+    { ic: '👥', title: 'تنظیمات ← همکاران و نقش‌ها', sub: 'تنظیمات', run: () => { S.setOpen = 'staff'; go('set'); } },
+    { ic: '📍', title: 'تنظیمات ← IP مجاز مدیریت', sub: 'تنظیمات', run: () => { S.setOpen = 'allowip'; go('set'); } },
+    { ic: '⏸', title: 'توقف یا ادامه‌ی فروش', sub: 'تنظیمات', run: () => { S.setOpen = 'pause'; go('set'); } },
     { ic: '🔒', title: 'تنظیمات ← SSL و پورت وب‌پنل', sub: 'تنظیمات', run: () => { S.setOpen = 'ssl'; go('set'); } },
     { ic: '🙈', title: 'تغییر حالت حریم خصوصی (تار کردن مبالغ)', sub: 'میانبر', run: () => { const pb = $('#privbtn'); if (pb) pb.click(); } },
     { ic: '⬇️', title: 'خروجی CSV کاربران', sub: 'کاربران · میان‌بر Ctrl+E', run: () => { if (window.RB_EXPORT_USERS) window.RB_EXPORT_USERS(); else toast('ابتدا به تب کاربران بروید.', true); } },
@@ -2697,7 +2736,7 @@ async function pollTopups() {
   try {
     let r; try { r = await api('/live'); } catch { return; }
     S.pend = r.topups.count; S.pendItems = r.topups.items; S.shopPend = r.shop.pending + r.shop.failed;
-    if (r.notif && r.notif.latest > NOTIF.latest && !(S.st && S.st.defaults && S.st.defaults.top_alerts === false)) loadNotif();
+    if (!S.staff && r.notif && r.notif.latest > NOTIF.latest && !(S.st && S.st.defaults && S.st.defaults.top_alerts === false)) loadNotif();
     const now = new Set([...r.topups.items.map(x => 't' + x.id), ...r.shop.items.map(x => 's' + x.id + x.status)]);
     if (LIVE.seen) {
       const fa = n => (+n || 0).toLocaleString('fa-IR');
@@ -2790,6 +2829,113 @@ if (_notifBtn) _notifBtn.onclick = openNotif;
 // ناوبری: هر بار فقط یک رندر اجرا می‌شود و آخرین تبِ انتخاب‌شده در آخر نمایش داده می‌شود؛
 // پاسخ دیررسِ تب قبلی دیگر روی تب جدید نمی‌نشیند (علت صفحه‌ی خالی/پرش بعد از رفرش). تب فعلی در آدرس (#shop) هم ذخیره می‌شود تا رفرش همان‌جا بماند.
 const TAB_KEYS = TABS.map(x => x[0]);
+const can = a => !S.staff || S.staff.actions.includes(a);
+/* همکار: فقط تب‌هایی که نقشش اجازه می‌دهد؛ مجوز واقعی را سرور بررسی می‌کند */
+function staffMode(me) {
+  S.staff = me;
+  const show = { create: can('users.write'), users: can('users.read'), home: true, tpl: false, shop: can('shop.read'), set: false };
+  for (let i = TABS.length - 1; i >= 0; i--) if (!show[TABS[i][0]]) TABS.splice(i, 1);
+  VIEWS.shop = () => vStaffShop();
+  VIEWS.set = VIEWS.tpl = () => vHome('home');
+  document.documentElement.dataset.staff = me.staff_role;
+}
+/* سفارش‌ها و درخواست‌های شارژ برای همکار */
+async function vStaffShop() {
+  const fa = n => (+n || 0).toLocaleString('fa-IR'), pay = can('wallet.write');
+  const [d, t] = await Promise.all([api('/shop/orders?status=open&limit=50'), api('/topups/pending')]);
+  const act = (label, cls, fn) => { const b = h('button', { type: 'button', class: 'btn sm ' + cls }, label); b.onclick = () => run(b, async () => { await fn(); toast('✅ انجام شد'); await vStaffShop(); }); return b; };
+  const line = (title, sub, ...btns) => h('div', { class: 'soon', style: 'cursor:default;flex-wrap:wrap' }, h('span', {}, h('b', {}, title), h('br'), h('small', {}, sub)), h('span', { class: 'btns', style: 'margin:0' }, ...btns));
+  mount(
+    h('div', { class: 'card' }, h('h2', {}, `سفارش‌های باز (${fa(d.total)})`),
+      d.items.length ? d.items.map(o => line(`#${o.id} · ${o.pname || (o.kind === 'topup' ? 'شارژ کیف پول' : o.kind)}`, `${o.name || o.uid} · ${fa(o.amount)} تومان`,
+        o.receipt ? h('a', { class: 'btn sm', href: `/api/shop/orders/${o.id}/receipt`, target: '_blank', rel: 'noopener' }, '🧾 رسید') : null,
+        pay && o.status === 'pending' ? act('✅ تأیید', 'pri', () => api(`/shop/orders/${o.id}/approve`, 'POST', {})) : null,
+        pay && o.status === 'pending' ? act('❌ رد', 'bad', async () => {
+          const v = await uiPrompt('دلیل رد (برای مشتری نمایش داده می‌شود):', { title: 'رد سفارش' });
+          if (!v) throw new Error('لغو شد.');
+          await api(`/shop/orders/${o.id}/reject`, 'POST', { reason: v });
+        }) : null)) : h('p', { class: 'hint' }, 'سفارش بازی نیست.')),
+    h('div', { class: 'card' }, h('h2', {}, `درخواست‌های شارژ نماینده (${fa(t.count)})`),
+      t.items.length ? t.items.map(x => line(x.rep, fa(x.amount) + ' تومان',
+        can('topups.resolve') ? act('✅ تأیید', 'pri', () => withCode(code => api('/topups/' + x.id, 'POST', { approve: true, amount: x.amount, as_debt: true, code }))) : null,
+        can('topups.resolve') ? act('✖ رد', 'bad', () => api('/topups/' + x.id, 'POST', { approve: false, amount: null, as_debt: false, code: '' })) : null)) : h('p', { class: 'hint' }, 'درخواستی نیست.')));
+}
+/* رو به انقضا: دیدن و پرش مستقیم به کاربر */
+function soonCard() {
+  const fa = n => n.toLocaleString('fa-IR');
+  const box = h('div', {}, h('p', { class: 'hint' }, 'در حال بررسی…'));
+  const days = h('select', { 'aria-label': 'بازه', style: 'width:auto' }, [1, 3, 7, 14].map(n => h('option', { value: n, selected: n === 3 }, fa(n) + ' روز')));
+  const load = async () => {
+    try {
+      const r = await api('/expiring?days=' + days.value);
+      box.replaceChildren(...(r.items.length ? r.items.slice(0, 12).map(x => h('button', { type: 'button', class: 'soon', onclick: () => { S.users.q = x.username; S.users.status = ''; go('users'); } },
+        h('b', { dir: 'ltr' }, x.username), h('small', {}, x.reason))) : [h('p', { class: 'hint' }, 'کاربری در این بازه نیست.')]));
+      if (r.total > 12) box.append(h('p', { class: 'hint' }, `و ${fa(r.total - 12)} کاربر دیگر`));
+    } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); }
+  };
+  days.onchange = load; load();
+  return h('div', { class: 'card' }, h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, h('h2', {}, 'رو به انقضا'), days), box);
+}
+function pauseBar() {
+  const box = h('div', {});
+  api('/pause').then(p => {
+    if (!p.shop && !p.rep) return;
+    box.append(h('div', { class: 'pausebar' }, h('span', {}, '⏸ فروش متوقف است: ' + [p.shop && 'فروشگاه', p.rep && 'نماینده‌ها'].filter(Boolean).join(' و ')),
+      S.staff ? null : h('button', { type: 'button', class: 'btn sm', onclick: () => { S.setOpen = 'pause'; go('set'); } }, 'مدیریت')));
+  }).catch(() => {});
+  return box;
+}
+/* تنظیمات: همکاران، IP مجاز، توقف فروش */
+function accessCards() {
+  const lbl = (box, text) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:8px 0' }, box, text);
+  const list = h('div', {}), shown = h('div', {});
+  const nm = h('input', { dir: 'ltr', maxlength: 32, autocomplete: 'off', placeholder: 'sara' }), lb = h('input', { maxlength: 40, placeholder: 'سارا، پشتیبانی' });
+  const role = h('select', {}), pw = h('input', { type: 'password', dir: 'ltr', autocomplete: 'new-password', placeholder: 'خالی = رمز تصادفی' }), tf = h('input', { type: 'checkbox', checked: true });
+  const secret = r => shown.replaceChildren(h('div', { class: 'banner' }, h('b', {}, `اطلاعات ورود «${r.name}» (فقط همین یک‌بار)`),
+    r.password ? h('p', { dir: 'ltr' }, r.password) : null,
+    r.uri ? h('img', { src: '/api/qr?text=' + encodeURIComponent(r.uri), alt: 'QR ورود دومرحله‌ای', style: 'width:180px;background:#fff;padding:8px;border-radius:10px' }) : null,
+    r.secret ? h('p', { dir: 'ltr' }, r.secret) : null,
+    h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn sm', onclick: () => copy([r.name, r.password, r.secret].filter(Boolean).join('\n')) }, '📋 کپی'))));
+  const post = (b, x) => run(b, async () => { const r = await withCode(code => api('/staff', 'POST', { ...x, code })); toast('✅ ذخیره شد'); if (r.password || r.secret) secret(r); await load(); });
+  const randPw = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/[+/=]/g, 'x'); };
+  const load = async () => {
+    const d = await api('/staff'), roles = Object.entries(d.roles);
+    if (!role.options.length) role.append(...roles.map(([k, v]) => h('option', { value: k }, v)));
+    list.replaceChildren(...(d.items.length ? d.items.map(x => {
+      const rs = h('select', { style: 'width:auto', 'aria-label': 'نقش' }, roles.map(([k, v]) => h('option', { value: k, selected: k === x.role }, v)));
+      const b = (t, c, f) => { const n = h('button', { type: 'button', class: 'btn sm ' + c }, t); n.onclick = () => f(n); return n; };
+      const base = () => ({ name: x.name, label: x.label, role: rs.value });
+      return h('div', { class: 'soon', style: 'cursor:default;flex-wrap:wrap' },
+        h('span', {}, h('b', {}, x.label || x.name), h('br'), h('small', { dir: 'ltr' }, x.name), h('small', {}, (x.totp ? ' · 2FA' : '') + (x.blocked ? ' · غیرفعال' : ''))),
+        h('span', { class: 'btns', style: 'margin:0' }, rs, b('💾 نقش', '', n => post(n, base())), b('🔑 رمز تازه', '', n => post(n, { ...base(), password: randPw() })),
+          b(x.totp ? 'حذف 2FA' : '🛡 2FA', '', n => post(n, { ...base(), totp: !x.totp })), b(x.blocked ? '✅ فعال' : '⛔ غیرفعال', '', n => post(n, { ...base(), blocked: !x.blocked })),
+          b('🗑', 'bad', n => run(n, async () => {
+            if (!await uiConfirm(`همکار «${x.name}» حذف شود؟`, { danger: true })) return;
+            await withCode(code => api(`/staff/${encodeURIComponent(x.name)}/delete`, 'POST', { code })); await load();
+          }))));
+    }) : [h('p', { class: 'hint' }, 'هنوز همکاری اضافه نشده است.')]));
+  };
+  const add = h('button', { type: 'button', class: 'btn pri' }, '➕ افزودن همکار');
+  add.onclick = () => post(add, { name: nm.value.trim(), label: lb.value, role: role.value, password: pw.value, totp: tf.checked });
+  const staff = h('div', { class: 'card' }, h('h2', {}, 'همکاران'),
+    h('p', { class: 'hint' }, 'مالی: تأیید پرداخت و کیف پول. پشتیبان: ساخت و تمدید کاربر. مشاهده‌گر: فقط دیدن. تنظیمات، بکاپ و حذف کاربر فقط برای مالک است.'),
+    shown, list, h('div', { class: 'row' }, field('نام کاربری', nm), field('نام نمایشی', lb)), h('div', { class: 'row' }, field('نقش', role), field('رمز', pw)), lbl(tf, 'ورود دومرحله‌ای'), h('div', { class: 'btns' }, add));
+  const ips = h('textarea', { rows: 4, dir: 'ltr', placeholder: '1.2.3.4\n10.0.0.0/24' }), mine = h('p', { class: 'hint' }), sv = h('button', { type: 'button', class: 'btn pri' }, 'ذخیره');
+  let my = '';
+  const loadIp = async () => { const r = await api('/security/allow-ips'); ips.value = r.ips.join('\n'); my = r.my_ip; mine.textContent = 'IP فعلی شما: ' + my; };
+  sv.onclick = () => run(sv, async () => { await withCode(code => api('/security/allow-ips', 'POST', { ips: ips.value.split(/[\s,]+/).filter(Boolean), code })); toast('✅ ذخیره شد'); await loadIp(); });
+  const ip = h('div', { class: 'card' }, h('h2', {}, 'IP مجاز مدیریت'),
+    h('p', { class: 'hint' }, 'اگر پر شود، مالک و همکاران فقط از این آدرس‌ها وارد می‌شوند. نماینده‌ها و مینی‌اپ محدود نمی‌شوند. خالی = بدون محدودیت.'), mine, ips,
+    h('div', { class: 'btns' }, sv, h('button', { type: 'button', class: 'btn', onclick: () => { ips.value = (ips.value.trim() + '\n' + my).trim(); } }, '➕ IP فعلی من')));
+  const ps = h('input', { type: 'checkbox' }), pr = h('input', { type: 'checkbox' }), pn = h('input', { maxlength: 200, placeholder: 'مثلاً: تا ساعت ۱۸ در حال به‌روزرسانی هستیم' }), psv = h('button', { type: 'button', class: 'btn pri' }, 'ذخیره');
+  psv.onclick = () => run(psv, async () => { await api('/pause', 'POST', { shop: ps.checked, rep: pr.checked, note: pn.value.trim() }); toast('✅ ذخیره شد'); });
+  const pause = h('div', { class: 'card' }, h('h2', {}, 'توقف موقت فروش'), h('p', { class: 'hint' }, 'خرید و تمدید تازه ثبت نمی‌شود. سفارش‌های قبلی و شارژ کیف پول ادامه دارند.'),
+    lbl(ps, 'توقف فروشگاه'), lbl(pr, 'توقف خرید نماینده‌ها'), field('پیام به مشتری', pn), h('div', { class: 'btns' }, psv));
+  const er = e => toast(e.message, true);
+  load().catch(er); loadIp().catch(er);
+  api('/pause').then(p => { ps.checked = p.shop; pr.checked = p.rep; pn.value = p.note; }).catch(er);
+  return { staff, ip, pause };
+}
 const VIEWS = { create: () => vCreate(), users: () => vUsers(), home: () => vHome(S.homeTab === 'ana' ? 'ana' : 'home'), tpl: () => vTpl(), shop: () => vShop(), set: () => vSet() };
 let _going = false, _next = null;
 const REMEMBER_TAB = false;      // false = مثل قبل: هر بار که پنل باز یا رفرش می‌شود روی «ساخت» می‌آید؛ true = همان تبِ قبلی باز شود
@@ -2845,7 +2991,7 @@ async function setPanel(id) {
 try { const d = $('#pgdate'); if (d) d.textContent = new Date().toLocaleDateString('fa-IR', window.innerWidth < 640 ? { month: 'short', day: 'numeric' } : { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); } catch {}
 const sbo = $('#sbout'); if (sbo) sbo.onclick = () => $('#out').click();
 $('#out').onclick = async () => { try { await fetch('/api/logout', { method: 'POST', headers: { 'X-Requested-With': 'rebecca' } }); } catch {} location.href = '/login'; };
-const mount = (...n) => $('#view').replaceChildren(...n);
+const mount = (...n) => $('#view').replaceChildren(...n.filter(x => x != null));
 const field = (label, input) => h('div', {}, h('label', {}, label), input);
 
 /* ───────── ساخت ───────── */
@@ -4308,7 +4454,7 @@ async function vHome(mode) {
     mount(homeSeg, anaHead, targetBox, trendBox, h('div', { class: 'sec' }, h('h2', {}, 'توزیع و سلامت'), anaRef), chartBox, buildCheckerCard());
     return;
   }
-  mount(homeSeg, head, quick, svcBox, saleBox, h('div', { class: 'sec' }, h('h2', {}, 'وضعیت پنل و سرور'), refB),
+  mount(pauseBar(), homeSeg, head, S.staff ? null : quick, soonCard(), svcBox, saleBox, h('div', { class: 'sec' }, h('h2', {}, 'وضعیت پنل و سرور'), refB),
     usersBox, sysBox, extraBox, repCard, res);
   const core = h('button', { class: 'btn' }, '🔄 ریستارت هسته Xray');
   core.onclick = async () => { if (await uiConfirm('هسته Xray ریستارت شود؟ اتصال کاربران برای چند ثانیه قطع می‌شود.', { title: '🔄 ریستارت هسته Xray', okText: 'ریستارت شود', danger: true })) run(core, async () => { await api('/core/restart', 'POST'); toast('ریستارت شد'); }); };
@@ -5095,7 +5241,7 @@ async function vSet() {
         field('آستانه (تومان)', th), field('کد اپلیکیشن (برای ذخیره)', thc), h('div', { class: 'btns' }, thb),
         h('h2', { style: 'font-size:var(--fs-sm);margin:14px 0 6px' }, 'خاموش کردن'), field('رمز وب‌پنل', dpw), field('کد اپلیکیشن', dcode), h('div', { class: 'btns' }, off));
     }
-    const WHY = { admin: 'ادمین', rep: 'نماینده', 'bad-password': 'رمز اشتباه', 'bad-2fa': 'کد 2FA اشتباه', 'bad-2fa-op': 'کد اشتباه (عملیات مالی)', 'bad-password-op': 'رمز اشتباه (عملیات حساس)', 'rep-locked': 'حساب قفل', 'rep-blocked': 'مسدود' };
+    const WHY = { admin: 'ادمین', staff: 'همکار', 'staff-blocked': 'همکار غیرفعال', 'ip-denied': 'IP غیرمجاز', rep: 'نماینده', 'bad-password': 'رمز اشتباه', 'bad-2fa': 'کد 2FA اشتباه', 'bad-2fa-op': 'کد اشتباه (عملیات مالی)', 'bad-password-op': 'رمز اشتباه (عملیات حساس)', 'rep-locked': 'حساب قفل', 'rep-blocked': 'مسدود' };
     parts.push(h('h2', { style: 'font-size:var(--fs-sm);margin:16px 0 4px' }, `📋 تلاش‌های اخیر ورود${x.fails_24h ? ` — ${x.fails_24h} ناموفق در ۲۴ ساعت` : ''}`),
       !x.https ? h('p', { class: 'hint', style: 'color:var(--bad)' }, '⚠️ وب‌پنل با HTTP ساده باز شده؛ رمز و کوکی رمزنگاری نمی‌شوند. SSL را فعال کنید.') : null,
       h('div', {}, ...(x.log.length ? x.log.map(e => h('div', { class: 'au' }, h('i', { class: 'au-ic' }, e.ok ? '✅' : '❌'),
@@ -5138,7 +5284,7 @@ async function vSet() {
       return h('div', { class: 'au' }, h('i', { class: 'au-ic' }, s.current ? '🟢' : '💻'),
         h('div', { class: 'au-bd' }, h('div', { class: 'au-top' }, h('b', {}, s.current ? 'همین دستگاه (نشست فعلی)' : (s.long ? 'دستگاه — ورود طولانی' : 'دستگاه')),
           h('span', { dir: 'ltr', style: 'font-size:var(--fs-xs);color:var(--mu)' }, s.ip || '—')),
-          h('div', { class: 'au-sub' }, h('span', {}, `${uaShort(s.ua)} · ورود: ${fmtT(s.created)}`), h('span', {}, `آخرین فعالیت: ${fmtT(s.seen)}`))), b);
+          h('div', { class: 'au-sub' }, h('span', {}, `${s.user ? s.user + ' · ' : ''}${uaShort(s.ua)} · ورود: ${fmtT(s.created)}`), h('span', {}, `آخرین فعالیت: ${fmtT(s.seen)}`))), b);
     });
     const allBtn = h('button', { class: 'btn bad', type: 'button' }, '🚪 خروج از همه‌ی دستگاه‌های دیگر');
     allBtn.onclick = () => run(allBtn, async () => {
@@ -5541,6 +5687,7 @@ async function vSet() {
     h('div', {}, h('label', {}, 'نام نمایشی'), rLabel), h('div', { class: 'btns' }, rAdd),
     h('p', { class: 'hint' }, 'نماینده با همین نام و رمز، از همان صفحه‌ی ورود وارد می‌شود و فقط صفحه‌ی «کاربران خودش» (مشاهده، لینک و QR) را می‌بیند.'));
 
+  const ac = accessCards();
   // کشوها (آکاردئون): بالای هر کشو نام بخش نوشته شده؛ فقط یکی باز می‌ماند و بعد از ذخیره هم باز می‌ماند
   const strip = card => { const t = card.querySelector(':scope > h2'); if (t) t.remove(); card.className = 'acc-in'; return card; };
   const drawers = [];
@@ -5565,7 +5712,10 @@ async function vSet() {
     drawer('defaults', '⚙️', 'پیش‌فرض‌ها', 'ارسال به تلگرام · تمدید · …', strip(dfCard)),
     drawer('unpaid', '💸', 'تمدید واریز نشده', `${c.unpaid_hours} ساعت${c.unpaid_count ? ` · ${c.unpaid_count} در انتظار` : ''}`, strip(h('div', { class: 'card' }, h('h2', {}, 'تمدید واریز نشده'), field('مهلت پیش‌فرض تا غیرفعال‌سازی خودکار (ساعت)', upHrs),
       h('p', { class: 'hint' }, 'موقع تمدید گزینه‌ی «واریز نشده» را بزنید؛ اگر تا پایان مهلت «✅ واریز شد» نزنید، کاربر خودکار غیرفعال می‌شود (چک هر ۱ دقیقه توسط ربات، و پیام به ادمین‌ها). مهلت را موقع هر تمدید هم می‌توانید جداگانه تغییر دهید.'), h('div', { class: 'btns' }, saveUp)))),
+    drawer('pause', '⏸', 'توقف موقت فروش', 'فروشگاه · نماینده‌ها', strip(ac.pause)),
     h('div', { class: 'grp' }, '🛡 امنیت'),
+    drawer('staff', '👥', 'همکاران', 'نقش مالی · پشتیبان · مشاهده‌گر', strip(ac.staff)),
+    drawer('allowip', '📍', 'IP مجاز مدیریت', 'محدود کردن ورود', strip(ac.ip)),
     drawer('security', '🛡', 'امنیت ورود', c.totp ? 'ورود دومرحله‌ای روشن' : '⚠️ ورود دومرحله‌ای خاموش', strip(securityCard)),
     drawer('sessions', '🖥', 'دستگاه‌های واردشده', 'نشست‌های فعال · خروج از دستگاه‌ها', strip(h('div', { class: 'card' }, h('h2', {}, 'دستگاه‌های واردشده'), sessBox))),
     drawer('pw', '🔑', 'رمز وب‌پنل', `کاربر: ${c.web_user}`, strip(h('div', { class: 'card' }, h('h2', {}, `رمز وب‌پنل (کاربر: ${c.web_user})`), field('رمز فعلی (برای تأیید هویت)', curPw), field('رمز جدید', wp), h('div', { class: 'btns' }, saveW)))),
@@ -5583,8 +5733,9 @@ async function vSet() {
     mount(h('div', { class: 'card' }, h('p', { class: 'err' }, msg || 'ارتباط با سرور برقرار نشد.'), rt)); };
   let me; try { me = await api('/me'); } catch (e) { return retry(e.message); }       // قبلاً اینجا بی‌صدا خارج می‌شد و صفحه خالی می‌ماند
   if (me.role === 'rep') return repApp(me);
+  if (me.staff) staffMode(me);
   try { await refreshState(); } catch {}      // تنظیم «نمایش زنگ اعلان‌ها» باید قبل از نشان دادن زنگ خوانده شود
-  const nb = $('#notifbtn'); if (nb) { applyBell(); if (!nb.hidden) loadNotif(); }
+  const nb = $('#notifbtn'); if (nb && !S.staff) { applyBell(); if (!nb.hidden) loadNotif(); }
   const first = savedTab();
   if (first) S.tab = first;
   renderNav(); pollTopups(); setInterval(() => { if (!document.hidden) pollTopups(); }, 8000);
@@ -5596,6 +5747,8 @@ async function vSet() {
 <script>
 (function () {
   var T = [
+    ["obsidian", "ابسیدین", "#0a0c0b", "#3ddc97", "#e7c26a"],
+    ["pearl", "مروارید", "#f3f5f4", "#0b7a50", "#8a6410"],
     ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
     ["neon", "نئون", "#06060d", "#ff2e97", "#00e5ff"],
     ["midnight", "نیمه‌شب", "#0b0e14", "#7aa2f7", "#7dcfff"],
@@ -5607,10 +5760,10 @@ async function vSet() {
     ["rose", "رز", "#13080e", "#f43f5e", "#a855f7"],
     ["sunset", "کهربایی", "#110c06", "#f59e0b", "#ea580c"]
   ];
-  var META = { midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
+  var META = { obsidian: "#0a0c0b", pearl: "#f3f5f4", midnight: "#0b0e14", aurora: "#05080f", neon: "#06060d", linen: "#f6f2ea", light: "#f1f5f9", violet: "#090d16", ocean: "#041016", emerald: "#05110d", rose: "#13080e", sunset: "#110c06" };
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
-  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "midnight" : "light") : t; }
+  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "obsidian" : "pearl") : t; }
   function accentOf(real) { var r = T.filter(function (x) { return x[0] === real; })[0]; return r ? r[3] : "#7aa2f7"; }
 
   function apply(t, animate) {
@@ -5618,7 +5771,7 @@ async function vSet() {
     var swap = function () {
       if (real === "midnight") delete r.dataset.theme; else r.dataset.theme = real;
       var m = document.querySelector('meta[name=color-scheme]');
-      if (m) m.content = (real === "light" || real === "linen") ? "light" : "dark";
+      if (m) m.content = (real === "light" || real === "linen" || real === "pearl") ? "light" : "dark";
       var tc = document.querySelector('meta[name=theme-color]');
       if (tc) tc.content = META[real] || "#0b0e14";
       var dot = document.querySelector(".theme-btn .tdot");
@@ -5630,8 +5783,8 @@ async function vSet() {
     swap();
   }
 
-  var cur = "midnight";
-  try { cur = localStorage.getItem("rb-theme") || "midnight"; } catch (e) {}
+  var cur = "obsidian";
+  try { cur = localStorage.getItem("rb-theme") || "obsidian"; } catch (e) {}
   apply(cur, false);
 
   var btn = document.getElementById("themebtn");

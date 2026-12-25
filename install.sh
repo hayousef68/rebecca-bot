@@ -14,7 +14,7 @@ REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/$REPO/$BRANCH}"
 REPO_TAR="${REPO_TAR:-https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH}"
 DIR="/opt/rebecca-bot"
 # فقط برای حالت پشتیبان (اگر دانلود کل مخزن ممکن نبود): فهرست کامل فایل‌های لازم برای اجرا
-FILES="common.py sales.py shop.py zarinpal.py ops.py tlsutil.py sessions.py rbac.py secheaders.py secretbox.py chainlog.py checker.py doctor.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
+FILES="store.py common.py sales.py shop.py zarinpal.py ops.py tlsutil.py sessions.py rbac.py secheaders.py secretbox.py chainlog.py checker.py doctor.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
 BOT_UNIT="/etc/systemd/system/rebecca-bot.service"
 WEB_UNIT="/etc/systemd/system/rebecca-webapp.service"
 BIN="/usr/local/bin/rebecca-bot"
@@ -111,7 +111,7 @@ ask_web() { # نام کاربری، رمز و پورت وب‌پنل (فقط ن�
 init_config() {
   local token="${BOT_TOKEN:-}" admin="${ADMIN_ID:-}" args=() line
   IN_USER="${WEB_USER:-}"; IN_PASS="${WEB_PASSWORD:-}"; IN_PORT="${WEB_PORT:-}"
-  local have_cfg=0; [ -f "$DIR/config.json" ] && have_cfg=1
+  local have_cfg=0; { [ -f "$DIR/rebecca.db" ] || [ -f "$DIR/config.json" ]; } && have_cfg=1
   if [ "$have_cfg" -eq 0 ] || [ -n "$token$admin" ]; then
     ask token "توکن ربات تلگرام (از @BotFather، برای رد کردن Enter): "
     ask admin "شناسه عددی ادمین(ها) (با کاما): "
@@ -127,8 +127,7 @@ init_config() {
   while IFS='=' read -r k v; do
     case "$k" in WEB_PASSWORD) WEB_PASSWORD="$v";; WEB_USER) WEB_USER="$v";; WEB_PORT) PORT="$v";; esac
   done < <(cd "$DIR" && REBECCA_INIT_PASSWORD="$IN_PASS" "$DIR/venv/bin/python" common.py init ${args[@]+"${args[@]}"})
-  [ -f "$DIR/config.json" ] || die "ساخت config.json ناموفق بود."
-  chmod 600 "$DIR/config.json"
+  [ -f "$DIR/rebecca.db" ] || die "ساخت پایگاه داده ناموفق بود."
 }
 
 write_units() {
@@ -222,8 +221,14 @@ do_install() {
 
 do_update() {
   need_root; [ -d "$DIR" ] || die "ابتدا نصب کنید."
+  if [ -f "$DIR/rebecca.db" ] || [ -f "$DIR/config.json" ]; then        # نسخه‌ی قبلی کد و داده برای برگشت سریع نگه داشته می‌شود
+    local prev="$DIR/previous"; rm -rf "$prev"; mkdir -p "$prev"; chmod 700 "$prev"
+    cp -p "$DIR"/*.py "$DIR"/*.html "$DIR"/install.sh "$prev/" 2>/dev/null || true
+    if [ -f "$DIR/rebecca.db" ]; then (cd "$DIR" && "$DIR/venv/bin/python" common.py export "$prev/config.json" >/dev/null) || die "پشتیبان قبل از به‌روزرسانی ساخته نشد؛ چیزی تغییر نکرد."
+    else cp -p "$DIR/config.json" "$prev/config.json"; fi
+  fi
   download; setup_venv
-  write_units; start_services; ok "به‌روزرسانی انجام شد (config.json حفظ شد)."
+  write_units; start_services; ok "به‌روزرسانی انجام شد (تنظیمات و داده‌ها حفظ شد)."
 }
 
 do_uninstall() {
@@ -235,8 +240,8 @@ do_uninstall() {
     local ans=""; read -r -p "ربات و وب‌پنل کاملاً حذف شوند؟ [y/N] " ans </dev/tty || true
     [[ "$ans" =~ ^[yY]$ ]] || { echo "لغو شد."; return 0; }
   fi
-  if [ "$keep" -eq 1 ] && [ -f "$DIR/config.json" ]; then
-    cp "$DIR/config.json" /root/rebecca-bot.config.bak.json && chmod 600 /root/rebecca-bot.config.bak.json
+  if [ "$keep" -eq 1 ] && { [ -f "$DIR/rebecca.db" ] || [ -f "$DIR/config.json" ]; }; then
+    (cd "$DIR" && "$DIR/venv/bin/python" common.py export /root/rebecca-bot.config.bak.json >/dev/null) || die "نسخه‌ی پشتیبان ساخته نشد؛ حذف متوقف شد."
     ok "نسخه پشتیبان config: /root/rebecca-bot.config.bak.json"
   fi
   systemctl disable --now rebecca-bot rebecca-webapp >/dev/null 2>&1 || true
@@ -301,8 +306,13 @@ main() {
     info)      show_info ;;
     ssl)       do_ssl "$@" ;;
     twofa)     do_twofa "$@" ;;       # rebecca-bot twofa off  (بازیابی اضطراری 2FA)
+    doctor)    (cd "$DIR" && "$DIR/venv/bin/python" doctor.py "$@") ;;
+    export)    need_root; local out_="${1:-}"; [ -n "$out_" ] && out_=$(realpath -m "$out_"); (cd "$DIR" && "$DIR/venv/bin/python" common.py export ${out_:+"$out_"}) ;;
+    import)    need_root; [ -f "${1:-}" ] || die "فایل پیدا نشد."; local in_; in_=$(realpath "$1"); (cd "$DIR" && "$DIR/venv/bin/python" common.py import "$in_") && systemctl restart rebecca-webapp rebecca-bot ;;
+    rotate-keys) need_root; (cd "$DIR" && "$DIR/venv/bin/python" common.py rotate-keys) && systemctl restart rebecca-webapp rebecca-bot ;;
+    allowip)   need_root; (cd "$DIR" && "$DIR/venv/bin/python" common.py allowip "${1:-status}") ;;   # allowip off = بازیابی اضطراری
     port)      do_port "$@" ;;        # rebecca-bot port [شماره]
-    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|port|twofa}"; exit 1 ;;
+    *)         echo "استفاده: $0 {install|update|uninstall [-y] [--keep-config]|restart|status|logs|passwd|unlock|info|ssl|port|twofa|doctor|export|import|rotate-keys|allowip}"; exit 1 ;;
   esac
 }
 main "$@"

@@ -14,6 +14,7 @@ import sys
 
 import common as C
 import secretbox
+from sessions import SessionStore
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 
@@ -38,15 +39,22 @@ def run() -> list[dict]:
     except Exception as e:  # noqa: BLE001
         add("config", FAIL, f"خواندن کانفیگ ناموفق: {e}")
         return res
-    m = _mode(C.CONFIG_FILE)
+    m = _mode(C.DB_FILE)
     if m is not None and m & 0o077:
-        add("config.perm", WARN, f"دسترسی config.json برابر {oct(m)} است؛ باید 600 باشد (chmod 600)")
+        add("config.perm", WARN, f"دسترسی {os.path.basename(C.DB_FILE)} برابر {oct(m)} است؛ باید 600 باشد (chmod 600)")
     else:
-        add("config.perm", OK, "دسترسی فایل کانفیگ 600 است")
+        add("config.perm", OK, "دسترسی پایگاه داده 600 است")
+    try:
+        q = C._store.integrity()
+        add("database", OK if q == "ok" else FAIL, "ساختار پایگاه داده سالم است" if q == "ok" else q[:200])
+    except Exception as e:  # noqa: BLE001
+        add("database", FAIL, str(e))
+    if os.path.exists(C.CONFIG_FILE):
+        add("config.json", WARN, "یک config.json کنار پایگاه داده هست که خوانده نمی‌شود؛ برای اعمالش: rebecca-bot import config.json")
 
     # --- Secretها
     try:
-        raw = json.load(open(C.CONFIG_FILE, encoding="utf-8"))
+        raw = {k: json.loads(v) for k, v in C._store.changes(0)[1].items() if v}
         enc, plain = secretbox.count_plain(raw)
         if not secretbox.enabled():
             add("secrets", WARN, "رمزگذاری Secretها خاموش است (REBECCA_SECRETS=off)")
@@ -73,7 +81,7 @@ def run() -> list[dict]:
             add("ledger", FAIL, f"زنجیره‌ی دفتر کل شکسته است (رکورد {r['broken_at']}): {r['reason']}")
         elif r["mismatch"]:
             add("ledger", WARN, f"{len(r['mismatch'])} نماینده موجودی‌شان با آخرین رکورد دفتر کل نمی‌خواند "
-                f"(شارژ/کسر پیش از نصب این ویژگی؟ `common.py ledger backfill`): " + ", ".join(m["rid"] for m in r["mismatch"][:5]))
+                f"(تغییر بیرون از برنامه؟): " + ", ".join(m["rid"] for m in r["mismatch"][:5]))
         else:
             add("ledger", OK, f"{r['count']} رکورد، زنجیره سالم")
     except Exception as e:  # noqa: BLE001
@@ -89,7 +97,7 @@ def run() -> list[dict]:
 
     # --- نشست‌ها و همکاران
     try:
-        add("sessions", OK, f"{len(C.sessions_list())} نشست فعال؛ {len(C.staff_list())} همکار")
+        add("sessions", OK, f"{len(SessionStore(os.path.join(os.path.dirname(C.CONFIG_FILE) or '.', 'sessions.json')).list())} نشست فعال؛ {len(C.staff_list())} همکار")
     except Exception as e:  # noqa: BLE001
         add("sessions", WARN, str(e))
     if not cfg["web"].get("hash"):

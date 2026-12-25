@@ -8,7 +8,7 @@
 <title>ورود | پنل ربکا</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<script>try{var t=localStorage.getItem("rb-theme");if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"midnight":"light";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem("rb-theme")||"obsidian";if(t==="auto")t=matchMedia("(prefers-color-scheme: dark)").matches?"obsidian":"pearl";if(t&&t!=="midnight")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 :root {
   --bg: #0b0e14; --s0: #0f131c; --s1: #141a24; --s2: #1c2432;
@@ -115,6 +115,19 @@ input:focus { border-color: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, 
   --ease: cubic-bezier(.4, 0, .2, 1);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-spring: cubic-bezier(.34, 1.42, .64, 1);
+}
+/* ───────── تم «ابسیدین» (پیش‌فرض تازه) و «مروارید» (روشن) ───────── */
+html[data-theme=obsidian] {
+  --bg: #0a0c0b; --s0: #101413; --s1: #151a19; --s2: #1f2725; --line: #29332f;
+  --tx: #eef4f1; --mu: #93a39c; --fg: #ffffff; --ac: #3ddc97; --ac2: #e7c26a; --ac-ink: #04140c;
+  --ok: #3ddc97; --bad: #ff7a7a; --warn: #f2b84b; --info: #7cc4ff;
+  color-scheme: dark;
+}
+html[data-theme=pearl] {
+  --bg: #f3f5f4; --s0: #fafbfb; --s1: #ffffff; --s2: #e7ecea; --line: #d5ddda;
+  --tx: #14201b; --mu: #5b6b64; --fg: #000000; --ac: #0b7a50; --ac2: #8a6410; --ac-ink: #ffffff;
+  --ok: #0b7a50; --bad: #c22f3d; --warn: #96640a; --info: #1c63b8;
+  color-scheme: light;
 }
 html[data-theme=aurora] {
   --bg: #05080f; --s0: rgba(14, 20, 40, .46); --s1: rgba(23, 31, 60, .55); --s2: rgba(38, 48, 88, .68);
@@ -259,6 +272,8 @@ card.addEventListener('submit', async e => {
 <script>
 (function () {
   var T = [
+    ["obsidian", "ابسیدین", "#0a0c0b", "#3ddc97", "#e7c26a"],
+    ["pearl", "مروارید", "#f3f5f4", "#0b7a50", "#8a6410"],
     ["aurora", "شفق", "#05080f", "#8b7bf7", "#2fd6c3"],
     ["neon", "نئون", "#06060d", "#ff2e97", "#00e5ff"],
     ["midnight", "نیمه‌شب", "#0b0e14", "#7aa2f7", "#7dcfff"],
@@ -272,14 +287,14 @@ card.addEventListener('submit', async e => {
   ];
   var dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   var reduced = function () { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); };
-  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "midnight" : "light") : t; }
+  function resolve(t) { return t === "auto" ? (dark && dark.matches ? "obsidian" : "pearl") : t; }
   function accentOf(real) { var r = T.filter(function (x) { return x[0] === real; })[0]; return r ? r[3] : "#7aa2f7"; }
   function apply(t, animate) {
     var r = document.documentElement, real = resolve(t);
     var swap = function () {
       if (real === "midnight") delete r.dataset.theme; else r.dataset.theme = real;
       var m = document.querySelector('meta[name=color-scheme]');
-      if (m) m.content = (real === "light" || real === "linen") ? "light" : "dark";
+      if (m) m.content = (real === "light" || real === "linen" || real === "pearl") ? "light" : "dark";
       var dot = document.querySelector(".theme-btn .tdot");
       if (dot) dot.style.background = accentOf(real);
     };
@@ -288,8 +303,8 @@ card.addEventListener('submit', async e => {
     }
     swap();
   }
-  var cur = "midnight";
-  try { cur = localStorage.getItem("rb-theme") || "midnight"; } catch (e) {}
+  var cur = "obsidian";
+  try { cur = localStorage.getItem("rb-theme") || "obsidian"; } catch (e) {}
   apply(cur, false);
   var btn = document.getElementById("themebtn");
   if (!btn) return;

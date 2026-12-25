@@ -23,6 +23,7 @@ from telegram.error import Forbidden, RetryAfter, TelegramError
 
 import common as C
 import checker
+import rbac
 import ops
 import sales
 import shop
@@ -62,12 +63,12 @@ def _admin_sess(tok: str) -> dict | None:
     return {**s, "rec": rec}
 
 
-def _new_admin_session(user: str, long: bool, request: Request) -> tuple[str, int]:
+def _new_admin_session(user: str, long: bool, request: Request, role: str = "owner") -> tuple[str, int]:
     """ساخت نشست سمت سرور + توکن امضاشده. خروجی (توکن، ttl)."""
     ip = _client_ip(request)
     ua = (request.headers.get("user-agent") or "")[:160]
     ttl = C.SESSION_LONG if long else C.SESSION_SHORT
-    sid = _sessions.create(user, "owner", ttl, long=long, ip=ip, ua=ua)
+    sid = _sessions.create(user, role, ttl, long=long, ip=ip, ua=ua)
     return C.make_session(user, long, sid)
 
 
@@ -206,15 +207,38 @@ def _basic_ok(request: Request) -> bool:
     return False
 
 
-def guard(request: Request):
+def _role_of(s: dict | None) -> tuple[str, str]:
+    """(نقش، نام همکار). نقش از تنظیمات فعلی خوانده می‌شود نه از نشست؛ تغییر نقش فوراً اثر می‌کند."""
+    u = (s or {}).get("user", "")
+    if not u.startswith(C.STAFF_PREFIX):
+        return "owner", ""
+    name = u[len(C.STAFF_PREFIX):]
+    return C.load_config_ro()["staff"][name]["role"], name
+
+
+async def guard(request: Request):
+    """ورود + مجوز نقش + CSRF. async است تا نام همکار (ACTOR) به خود مسیر و لاگ فعالیت برسد."""
+    role, name = await asyncio.to_thread(_guard_check, request)
+    if name:
+        C.ACTOR.set(f"همکار: {name} ({rbac.ROLES[role]})")
+
+
+def _guard_check(request: Request) -> tuple[str, str]:
+    if not C.ip_allowed(_client_ip(request)):
+        raise HTTPException(403, "دسترسی به مدیریت از این IP مجاز نیست.")
     if not C.web_configured():
         raise HTTPException(503, "رمز وب‌پنل تنظیم نشده است. روی سرور اجرا کنید: rebecca-bot passwd")
     tok = request.cookies.get(COOKIE, "")
-    if not (tok and _admin_sess(tok)) and not _basic_ok(request):
+    sess = _admin_sess(tok) if tok else None
+    if not sess and not _basic_ok(request):
         raise HTTPException(401, "نشست شما تمام شده؛ دوباره وارد شوید.")
+    role, name = _role_of(sess)
+    if not rbac.allowed(role, request.method, request.url.path):
+        raise HTTPException(403, f"نقش «{rbac.ROLES[role]}» به این بخش دسترسی ندارد.")
     # ضد CSRF: مرورگر بدون preflight نمی‌تواند هدر سفارشی بفرستد
     if request.method not in ("GET", "HEAD") and request.headers.get("x-requested-with") != "rebecca":
         raise HTTPException(403, "درخواست نامعتبر.")
+    return role, name
 
 
 def page_guard(request: Request):
@@ -232,6 +256,11 @@ def page_guard(request: Request):
 async def rebecca_error(_req, exc: C.RebeccaError):
     code = exc.status if exc.status in (400, 404, 409, 422) else 502
     return JSONResponse({"detail": str(exc)}, status_code=code)
+
+
+@app.exception_handler(sales.DBNotConfigured)
+async def db_not_configured(_req, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=409)
 
 
 @app.exception_handler(ValueError)
@@ -380,6 +409,18 @@ async def login(r: LoginReq, request: Request):
     if _why:
         raise HTTPException(429, _login_blocked_msg(_why))
     secure = _is_https(request)
+    st_ = await asyncio.to_thread(C.staff_login, user, r.password) if C.ip_allowed(ip) else None
+    if st_:
+        if st_["blocked"]:
+            await _log_login(ip, user, False, "staff-blocked")
+            raise HTTPException(403, "حساب شما غیرفعال شده است؛ با مدیر تماس بگیرید.")
+        su = C.STAFF_PREFIX + user
+        if st_["totp"]:
+            return {"ok": True, "need_code": True, "pre": C.make_pre_token(su, r.remember)}
+        _fails.pop(ip, None)
+        await _log_login(ip, user, True, "staff")
+        tok, ttl = _new_admin_session(su, r.remember, request, st_["role"])
+        return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, secure)
     if not await asyncio.to_thread(C.check_web_login, user, r.password):      # PBKDF2 سنگین است؛ حلقه‌ی رویداد را نمی‌بندد
         st, rid = await asyncio.to_thread(C.rep_login, user, r.password)      # شاید نماینده باشد
         if st in ("locked", "locked_now"):
@@ -403,6 +444,9 @@ async def login(r: LoginReq, request: Request):
         await _log_login(ip, user, False, "bad-password")
         await asyncio.sleep(0.6)   # کند کردن حدس رمز
         raise HTTPException(401, "نام کاربری یا رمز اشتباه است.")
+    if not C.ip_allowed(ip):
+        await _log_login(ip, user, False, "ip-denied")
+        raise HTTPException(403, "ورود مدیر از این IP مجاز نیست.")
     if C.totp_enabled():                                   # رمز درست است؛ کد دومرحله‌ای هنوز لازم است (نشست ساخته نمی‌شود)
         return {"ok": True, "need_code": True, "pre": C.make_pre_token(user, r.remember)}
     _fails.pop(ip, None)
@@ -429,14 +473,18 @@ async def login_2fa(r: Login2Req, request: Request):
     _why = _login_blocked(ip, user, now)
     if _why:
         raise HTTPException(429, _login_blocked_msg(_why))
-    if not await asyncio.to_thread(C.totp_verify_use, r.code):
+    if not C.ip_allowed(ip):
+        raise HTTPException(403, "ورود مدیر از این IP مجاز نیست.")
+    staff = user[len(C.STAFF_PREFIX):] if user.startswith(C.STAFF_PREFIX) else ""
+    good = await asyncio.to_thread(C.staff_totp_use, staff, r.code) if staff else await asyncio.to_thread(C.totp_verify_use, r.code)
+    if not good:
         _fail_hit(ip, recent, now, user)
         await _log_login(ip, user, False, "bad-2fa")
         await asyncio.sleep(0.6)
         raise HTTPException(401, "کد اشتباه یا قبلاً استفاده شده است. کد جدید اپلیکیشن (یا یک کد بازیابی) را وارد کنید.")
     _fails.pop(ip, None)
-    await _log_login(ip, user, True, "admin")
-    tok, ttl = _new_admin_session(user, remember, request)
+    await _log_login(ip, staff or user, True, "staff" if staff else "admin")
+    tok, ttl = _new_admin_session(user, remember, request, C.load_config_ro()["staff"][staff]["role"] if staff else "owner")
     return _admin_cookie(JSONResponse({"ok": True, "role": "admin"}), tok, ttl, _is_https(request))
 
 
@@ -462,8 +510,10 @@ async def logout(request: Request):
 async def me(request: Request):
     """نقش نشست فعلی: admin یا rep (برای انتخاب رابط)."""
     tok, rt = request.cookies.get(COOKIE, ""), request.cookies.get(COOKIE_REP, "")
-    if tok and _admin_sess(tok):
-        return {"role": "admin"}
+    s = _admin_sess(tok) if tok else None
+    if s:
+        role, name = _role_of(s)
+        return {"role": "admin", "staff_role": role, "staff": name, "role_fa": rbac.ROLES[role], "actions": rbac.actions_of(role)}
     rr = C.check_rep_session(rt) if rt else None
     if rr:
         return {"role": "rep", "name": rr[1]["name"], "label": rr[1]["label"]}
@@ -1268,11 +1318,18 @@ class RepBuyReq(BaseModel):
     paid: bool = False                                                 # نماینده همان موقع ساخت «پرداخت شد» را هم می‌زند (مشتری پول را داده)
 
 
+def _rep_open() -> None:
+    msg = C.paused("rep")
+    if msg:
+        raise HTTPException(503, msg)
+
+
 @app.post("/api/rep/buy")
 async def rep_buy(r: RepBuyReq, request: Request, rep=Depends(rep_guard)):
     """ساخت اکانت با تمپلت مجاز نماینده؛ قیمت از کیف پول کم می‌شود و اگر ساخت ناموفق بود (و اکانت واقعاً ساخته نشده بود) برمی‌گردد.
     هر درخواست یک شناسه‌ی تراکنش دارد: ارسال دوباره‌ی همان درخواست (کلیک مجدد/قطعی شبکه) پول را دوباره کم نمی‌کند."""
     rid = rep[0]
+    _rep_open()
     txid = _idem_txid(request, rid, "buy")
     async with _money_guard(rid):
         return await _rep_buy(r, rid, txid)
@@ -1403,6 +1460,7 @@ async def rep_renew(r: RepRenewReq, request: Request, rep=Depends(rep_guard)):
     """تمدید کاربرِ خود نماینده با تمپلت مجاز؛ قیمت تمپلت از کیف پول کم می‌شود (ناموفق ← برگشت وجه، فقط وقتی تمدید واقعاً اعمال نشده).
     ارسال دوباره‌ی همان درخواست (کلید یکسان) یا تمدید همان کاربر با همان تمپلت در چند ثانیه، دوباره پول کم نمی‌کند."""
     rid = rep[0]
+    _rep_open()
     txid = _idem_txid(request, rid, "renew")
     async with _money_guard(rid):
         done = _idem_get(txid)
@@ -1499,6 +1557,7 @@ async def rep_next_plan(r: RepNextPlanReq, request: Request, rep=Depends(rep_gua
     """افزودن «پلن بعدی» (طبق یکی از تمپلت‌های مجاز نماینده) به کاربرِ خود نماینده؛ قیمت تمپلت از کیف پول کم می‌شود.
     پلن وقتی حجم/زمان فعلی تمام شد خودکار شروع می‌شود. ارسال دوباره‌ی همان درخواست پول را دوباره کم نمی‌کند."""
     rid = rep[0]
+    _rep_open()
     txid = _idem_txid(request, rid, "nextplan")
     async with _money_guard(rid):
         done = _idem_get(txid)
@@ -1902,6 +1961,101 @@ async def security_settings(r: SecuritySettingsReq, request: Request):
     return {"ok": True}
 
 
+# ───────────────────────────── همکاران، محدودیت IP، توقف فروش، رو به انقضا ─────────────────────────────
+class StaffReq(BaseModel):
+    name: str = Field(max_length=32)
+    role: str = Field(max_length=16)
+    label: str = Field(default="", max_length=40)
+    password: str = Field(default="", max_length=256)
+    totp: bool | None = None
+    blocked: bool | None = None
+    code: str = Field(default="", max_length=64)
+
+
+@app.get("/api/staff", dependencies=[Depends(guard)])
+def staff_get():
+    return {"items": C.staff_list(), "roles": {k: rbac.ROLES[k] for k in rbac.STAFF_ROLES}, "actions": {k: rbac.actions_of(k) for k in rbac.STAFF_ROLES}}
+
+
+@app.post("/api/staff", dependencies=[Depends(guard)])
+async def staff_post(r: StaffReq, request: Request):
+    await _gate_code(request, r.code, None, "تغییر همکاران", always=True)
+    out = await asyncio.to_thread(C.staff_save, r.name, r.role, r.label, r.password, r.totp, r.blocked)
+    if r.password or r.blocked or r.totp:                  # رمز/کد تازه یا غیرفعال‌سازی: نشست‌های باز همان همکار بسته می‌شود
+        await asyncio.to_thread(_sessions.revoke_all, "", C.STAFF_PREFIX + out["name"])
+    _aud("ذخیره همکار", out["name"], f"نقش: {rbac.ROLES[r.role]}" + ("؛ غیرفعال" if r.blocked else ""), "sys")
+    return out
+
+
+class StaffDelReq(BaseModel):
+    code: str = Field(default="", max_length=64)
+
+
+@app.post("/api/staff/{name}/delete", dependencies=[Depends(guard)])
+async def staff_del(name: str, r: StaffDelReq, request: Request):
+    await _gate_code(request, r.code, None, "حذف همکار", always=True)
+    await asyncio.to_thread(C.staff_delete, name)
+    await asyncio.to_thread(_sessions.revoke_all, "", C.STAFF_PREFIX + name)
+    _aud("حذف همکار", name, "", "sys")
+    return {"ok": True}
+
+
+class AllowIpReq(BaseModel):
+    ips: list[str] = Field(default_factory=list, max_length=50)
+    code: str = Field(default="", max_length=64)
+
+
+@app.get("/api/security/allow-ips", dependencies=[Depends(guard)])
+def allow_ips_get(request: Request):
+    return {"ips": C.load_config_ro()["security"]["allow_ips"], "my_ip": _client_ip(request)}
+
+
+@app.post("/api/security/allow-ips", dependencies=[Depends(guard)])
+async def allow_ips_set(r: AllowIpReq, request: Request):
+    import ipaddress
+    want = [x.strip() for x in r.ips if x.strip()]
+    nets = C._clean_nets(want)
+    if len(nets) != len(set(want)):
+        raise HTTPException(400, "یکی از آدرس‌ها نامعتبر یا تکراری است. نمونه: 1.2.3.4 یا 1.2.3.0/24")
+    ip = _client_ip(request)
+    try:
+        me = ipaddress.ip_address(ip)
+        inside = me.is_loopback or any(me in ipaddress.ip_network(n) for n in nets)
+    except ValueError:
+        inside = False
+    if nets and not inside:
+        raise HTTPException(400, f"IP فعلی شما ({ip}) در فهرست نیست؛ اول آن را اضافه کنید تا دسترسی خودتان قطع نشود.")
+    await _gate_code(request, r.code, None, "محدودیت IP", always=True)
+    await asyncio.to_thread(update_config, lambda c: c["security"].__setitem__("allow_ips", nets))
+    _aud("تغییر IPهای مجاز مدیریت", "", "، ".join(nets) or "بدون محدودیت", "sys")
+    return {"ok": True, "ips": nets}
+
+
+class PauseReq(BaseModel):
+    shop: bool | None = None
+    rep: bool | None = None
+    note: str | None = Field(default=None, max_length=200)
+
+
+@app.get("/api/pause", dependencies=[Depends(guard)])
+def pause_get():
+    return C.load_config_ro()["pause"]
+
+
+@app.post("/api/pause", dependencies=[Depends(guard)])
+async def pause_set(r: PauseReq):
+    p = await asyncio.to_thread(C.set_pause, r.shop, r.rep, r.note)
+    _aud("توقف/ادامه فروش", "", f"فروشگاه: {'متوقف' if p['shop'] else 'باز'}؛ نماینده‌ها: {'متوقف' if p['rep'] else 'باز'}", "sys")
+    return p
+
+
+@app.get("/api/expiring", dependencies=[Depends(guard)])
+async def expiring(days: int = Query(3, ge=1, le=30), low: int = Query(10, ge=0, le=50), api: RebeccaClient = Depends(P)):
+    """کاربران فعالی که به‌زودی منقضی می‌شوند یا حجم‌شان رو به پایان است."""
+    items = await ops.find_soon(api, days, low)
+    return {"total": len(items), "items": [{"username": x["username"], "reason": x["reason"]} for x in items[:100]]}
+
+
 # ───────────────────────────── نمره‌ی امنیت (خودارزیابی) ─────────────────────────────
 @app.get("/api/security/posture", dependencies=[Depends(guard)])
 async def security_posture(request: Request):
@@ -1931,6 +2085,7 @@ async def security_posture(request: Request):
         iters = 0
     chk("hash", "هش رمز با ۶۰۰هزار تکرار PBKDF2 است", iters >= C.PBKDF2_ITERS, 1, "با اولین ورود موفق خودکار ارتقا می‌یابد؛ اگر این پیام را می‌بینید یک‌بار خارج و دوباره وارد شوید.")
     chk("user", "نام کاربری پیش‌فرض admin عوض شده است", str(w.get("user", "admin")).lower() != "admin", 1, "نام کاربری وب‌پنل را از تنظیمات عوض کنید تا حدس‌زدن نام کاربری بی‌فایده شود.")
+    chk("allow_ips", "ورود مدیر به IPهای مشخص محدود است", bool(cfg["security"]["allow_ips"]), 1, "اگر IP ثابت دارید، در «همکاران و دسترسی» فهرست IP مجاز را پر کنید.")
     chk("backup", "بکاپ خودکار روشن است", bool(bk.get("enabled")), 1, "از تنظیمات ← بکاپ و بازیابی روشنش کنید.")
     chk("backup_enc", "بکاپ رمزگذاری‌شده است", bool(bk.get("password")), 1, "برای بکاپ رمز بگذارید تا فایل بکاپ در تلگرام/سرور قابل خواندن نباشد.")
     chk("fails", "تلاش ناموفق ورود در ۲۴ ساعت کم است", fails_24h < 20, 1, f"{fails_24h} تلاش ناموفق در ۲۴ ساعت ثبت شده؛ رمز را عوض و 2FA را روشن کنید.")
@@ -1969,6 +2124,7 @@ async def sessions_list(request: Request):
             "id": _sid_id(r["sid"]),
             "current": r["sid"] == cur_sid,
             "ip": r.get("ip", ""),
+            "user": str(r.get("user") or "").replace(C.STAFF_PREFIX, "همکار: "),
             "ua": r.get("ua", ""),
             "created": int(r.get("created") or 0),
             "seen": int(r.get("seen") or 0),
@@ -3100,12 +3256,12 @@ async def health(request: Request):
     except OSError:
         add("disk", "فضای دیسک", "warn", "قابل بررسی نیست")
     try:
-        st = os.stat(C.CONFIG_FILE)
+        st = os.stat(C.DB_FILE)
         mode = stat.S_IMODE(st.st_mode)
-        add("cfgfile", "فایل تنظیمات", "ok" if mode & 0o077 == 0 else "warn",
-            f"{st.st_size / 1024:.0f} کیلوبایت · دسترسی {oct(mode)[2:]}" + ("" if mode & 0o077 == 0 else " ← باید 600 باشد: chmod 600 config.json"))
+        add("cfgfile", "پایگاه داده", "ok" if mode & 0o077 == 0 else "warn",
+            f"{st.st_size / 1024:.0f} کیلوبایت · دسترسی {oct(mode)[2:]}" + ("" if mode & 0o077 == 0 else " ← باید 600 باشد: chmod 600 rebecca.db"))
     except OSError:
-        add("cfgfile", "فایل تنظیمات", "bad", "فایل پیدا نشد")
+        add("cfgfile", "پایگاه داده", "bad", "فایل پیدا نشد")
 
     bk = cfg["backup"]
     bst = sales.backup_state_info()
@@ -3150,6 +3306,17 @@ async def health(request: Request):
             "موجودی همه‌ی نماینده‌ها با تراکنش‌ها می‌خواند" if rs["ok"] else f"{rs['count']} اختلاف پیدا شد: " + "؛ ".join(f"{i['name']} ({i['text']})" for i in rs["issues"][:3]))
     except Exception:  # noqa: BLE001
         log.exception("health recon")
+
+    try:
+        lc, ac = await asyncio.to_thread(C.ledger_check, cfg), await asyncio.to_thread(C._auditlog.verify)
+        bad = [t for t, x in (("دفتر کل", lc), ("لاگ فعالیت", ac)) if not x["ok"]]
+        add("chain", "دفتر ضد دست‌کاری", "bad" if bad or lc["mismatch"] else "ok",
+            f"زنجیره‌ی {' و '.join(bad)} شکسته است؛ داده بیرون از برنامه تغییر کرده" if bad else
+            f"{len(lc['mismatch'])} موجودی با دفتر کل نمی‌خواند" if lc["mismatch"] else f"{lc['count']} رکورد مالی و {ac['count']} رویداد، سالم")
+    except Exception:  # noqa: BLE001
+        log.exception("health chain")
+    if cfg["pause"]["shop"] or cfg["pause"]["rep"]:
+        add("pause", "فروش", "warn", "متوقف است: " + " و ".join(t for k, t in (("shop", "فروشگاه"), ("rep", "نماینده‌ها")) if cfg["pause"][k]))
 
     now = time.time()
     fails = sum(1 for x in cfg.get("login_log", []) if not x.get("ok") and now - float(x.get("ts") or 0) < 86400)
@@ -3417,10 +3584,9 @@ async def backup_restore(r: RestoreReq, request: Request):
         C.restore_keep_wallet(new, cur)
     web_changed = (new["web"].get("hash"), new["web"].get("user")) != (cur["web"].get("hash"), cur["web"].get("user"))
     safety = None
-    if os.path.exists(C.CONFIG_FILE):
+    if os.path.exists(C.DB_FILE):
         safety = f"{C.CONFIG_FILE}.pre-restore-{time.strftime('%Y%m%d-%H%M%S')}"
-        shutil.copy2(C.CONFIG_FILE, safety)
-        os.chmod(safety, 0o600)
+        await asyncio.to_thread(C.export_config, safety)
         try:
             import glob
             for _old in sorted(glob.glob(C.CONFIG_FILE + ".pre-restore-*"))[:-8]:
@@ -3529,7 +3695,7 @@ def _snap_list_sync() -> list[dict]:
 def _snap_create_sync() -> str:
     import glob
     import shutil
-    if not os.path.exists(C.CONFIG_FILE):
+    if not os.path.exists(C.DB_FILE):
         raise HTTPException(404, "فایل تنظیمات فعلی پیدا نشد.")
     base = f"{C.CONFIG_FILE}.pre-restore-{time.strftime('%Y%m%d-%H%M%S')}"
     target = base
@@ -3537,8 +3703,7 @@ def _snap_create_sync() -> str:
     while os.path.exists(target):
         target = f"{base}-{n}"
         n += 1
-    shutil.copy2(C.CONFIG_FILE, target)
-    os.chmod(target, 0o600)
+    C.export_config(target)
     for old in sorted(glob.glob(os.path.join(_snap_dir(), _snap_prefix() + "*")))[:-8]:
         try:
             os.remove(old)

@@ -17,6 +17,7 @@ from telegram.ext import (
 )
 
 import common as C
+import checker
 import ops
 import sales
 import shop
@@ -100,7 +101,10 @@ def main_kb() -> M:
         [B("⚡ ساخت سریع", callback_data="c:quick"), B("🎯 ساخت با انتخاب تمپلت", callback_data="c:pick")],
         [B("🔍 جستجو و مدیریت کاربر", callback_data="search"), B("📋 لیست کاربران", callback_data="l:all:0")],
         [B("⚙️ تمپلت‌ها", callback_data="t:menu"), B("📊 وضعیت سرور", callback_data="stats")],
-        [B("📥 خروجی لینک‌ها", callback_data="export")],
+        [B("⏳ رو به انقضا", callback_data="x:soon"), B("📥 خروجی لینک‌ها", callback_data="export")],
+        [B("🤝 نماینده‌ها", callback_data="x:reps"), B("🧾 فعالیت‌های اخیر", callback_data="x:audit")],
+        [B("🩺 سلامت سیستم", callback_data="x:health"), B("💾 بکاپ فوری", callback_data="x:backup")],
+        [B("▶️ ادامه‌ی فروش (متوقف است)" if any(cfg["pause"][k] for k in ("shop", "rep")) else "⏸ توقف موقت فروش", callback_data="x:pause")],
         [B("📈 گزارش فروش امروز", callback_data="rp:today"), B("📈 دیروز", callback_data="rp:yday")],
         [B(f"🖥 پنل‌ها (فعال: {pn['name']})", callback_data="pn:list"), B("🗄 اتصال دیتابیس", callback_data="db:start")],
     ])
@@ -1140,14 +1144,100 @@ async def on_error(update, context):
         pass
 
 
+# ───────────────────────────── دکمه‌های جدید منوی اصلی ─────────────────────────────
+def _x_kb(what: str, extra=None) -> M:
+    return M(list(extra or []) + [[B("🔄 به‌روزرسانی", callback_data=f"x:{what}"), B("🔙 منوی اصلی", callback_data="back")]])
+
+
+async def _x_soon():
+    api = get_api()
+    rc = load_config()["reminders"]
+    items = await ops.find_soon(api, rc["days"], rc["low_pct"])
+    if not items:
+        return "✅ کاربری در آستانه‌ی انقضا یا اتمام حجم نیست.", None
+    rows = [[B(f"👤 {x['username']}", callback_data=f"u:view:{api.pid}:{x['username']}") for x in items[i:i + 2]] for i in range(0, min(len(items), 10), 2)
+            if all(len(f"u:view:{api.pid}:{x['username']}".encode()) <= 64 for x in items[i:i + 2])]
+    return ops.format_soon(api.name, items), rows
+
+
+async def _x_reps():
+    reps = load_config()["reps"]
+    if not reps:
+        return "هنوز نماینده‌ای ساخته نشده است.", None
+    top = sorted(reps.values(), key=lambda r: -r["balance"])
+    lines = [f"{'⛔' if r['blocked'] else '🔒' if r['locked'] else '🟢'} <b>{esc(r['label'] or r['name'])}</b>: {r['balance']:,} تومان"
+             + (f" · بدهی {int(r['debt']):,}" if r.get("debt_on") and r.get("debt") else "") for r in top[:40]]
+    more = f"\n… و {len(top) - 40} نماینده‌ی دیگر" if len(top) > 40 else ""
+    return f"🤝 <b>نماینده‌ها ({len(top)})</b>\nجمع موجودی: {sum(r['balance'] for r in top):,} تومان\n\n" + "\n".join(lines) + more, None
+
+
+async def _x_audit():
+    rows = load_config()["audit_log"][-15:][::-1]
+    return "🧾 <b>آخرین فعالیت‌ها</b>\n\n" + ("\n".join(
+        f"• {sales.jdatetime(x['ts'])} — {esc(x['action'])}" + (f" ({esc(str(x.get('target'))[:40])})" if x.get("target") else "") + f"\n   {esc(x['actor'])}" for x in rows) or "رویدادی ثبت نشده."), None
+
+
+async def _x_health():
+    import doctor
+    icon = {"ok": "✅", "warn": "⚠️", "fail": "❌"}
+    res = await asyncio.to_thread(doctor.run)
+    lines = [f"{icon[r['state']]} {esc(r['msg'])}" for r in res]
+    for p in load_config()["panels"]:
+        t0 = time.time()
+        try:
+            await asyncio.wait_for(get_api(p["id"]).request("GET", "/api/system", retries=0), 15)
+            lines.append(f"✅ پنل {esc(p['name'])}: متصل، {int((time.time() - t0) * 1000)} میلی‌ثانیه")
+        except Exception as e:  # noqa: BLE001
+            lines.append(f"❌ پنل {esc(p['name'])}: {esc(str(e)[:120] or type(e).__name__)}")
+    return "🩺 <b>سلامت سیستم</b>\n\n" + "\n".join(lines), None
+
+
+async def _x_pause():
+    p = load_config()["pause"]
+    rows = [[B(("▶️ باز کردن " if p[k] else "⏸ توقف ") + t, callback_data=f"x:pause:{k}")] for k, t in (("shop", "فروشگاه"), ("rep", "خرید نماینده‌ها"))]
+    return ("⏯ <b>توقف موقت فروش</b>\n"
+            f"🛒 فروشگاه: {'⏸ متوقف' if p['shop'] else '🟢 باز'}\n🤝 نماینده‌ها: {'⏸ متوقف' if p['rep'] else '🟢 باز'}\n\n"
+            "در حالت توقف خرید و تمدید تازه ثبت نمی‌شود؛ سفارش‌های قبلی و شارژ کیف پول ادامه دارند."), rows
+
+
+@nav
+async def extra_cb(update, context):
+    q = update.callback_query
+    parts = q.data.split(":")
+    what = parts[1]
+    if what == "backup":
+        await q.answer("در حال ساخت بکاپ…")
+        n = await sales.send_backup(context.bot, [update.effective_user.id], "💾 بکاپ دستی از ربات", manual=True)
+        if n:
+            _aud(update, "بکاپ دستی", cat="sys")
+        return await show(update, context, "✅ بکاپ در همین گفتگو ارسال شد." if n else f"❌ بکاپ ارسال نشد: {esc(sales.LAST_BACKUP_ERR)}", M([[B("🔙 منوی اصلی", callback_data="back")]]))
+    await q.answer()
+    if what == "pause" and len(parts) == 3 and parts[2] in ("shop", "rep"):
+        k = parts[2]
+        p = await asyncio.to_thread(lambda: C.set_pause(**{k: not load_config()["pause"][k]}))
+        _aud(update, "توقف/ادامه فروش", k, "متوقف" if p[k] else "باز", cat="sys")
+    try:
+        text, rows = await {"soon": _x_soon, "reps": _x_reps, "audit": _x_audit, "health": _x_health, "pause": _x_pause}[what]()
+    except Exception as e:  # noqa: BLE001
+        text, rows = err_text(e), None
+    await show(update, context, text[:4000] if len(text) <= 4000 else text[:text.rfind("\n", 0, 3900)] + "\n…", _x_kb(what, rows))
+
+
+@nav
+async def health_cmd(update, context):
+    text, _ = await _x_health()
+    await show(update, context, text, _x_kb("health"))
+
+
 async def post_init(app: Application):
-    await app.bot.set_my_commands([BotCommand("start", "منوی اصلی"), BotCommand("report", "گزارش فروش امروز"), BotCommand("setdb", "اتصال دیتابیس پنل"), BotCommand("setshop", "اتصال ربات فروش مشتری"), BotCommand("cancel", "لغو عملیات جاری")])
+    await app.bot.set_my_commands([BotCommand("start", "منوی اصلی"), BotCommand("report", "گزارش فروش امروز"), BotCommand("health", "سلامت سیستم"), BotCommand("setdb", "اتصال دیتابیس پنل"), BotCommand("setshop", "اتصال ربات فروش مشتری"), BotCommand("cancel", "لغو عملیات جاری")])
     # ردیاب فروش و گزارش روزانه ۰۰:۰۰ (به وقت ایران)
     app.bot_data["bg"] = [
         asyncio.create_task(sales.watch_loop()), asyncio.create_task(sales.report_loop(app.bot)),
         asyncio.create_task(ops.reminder_loop(app.bot)), asyncio.create_task(ops.monitor_loop(app.bot)),
         asyncio.create_task(ops.unpaid_loop(app.bot)), asyncio.create_task(sales.backup_loop(app.bot)),
         asyncio.create_task(ops.services_sync_loop(app.bot)),   # سرویس جدید پنل خودکار خوانده می‌شود
+        asyncio.create_task(checker.checker_loop(app.bot)),   # هشدار سلامت کانفیگ‌ها
         asyncio.create_task(ops.recon_loop(app.bot)),   # ردیاب اختلاف مالی هر ۶ ساعت
           # بکاپ اصلی روزانه ۱۲:۰۰
     ]
@@ -1181,7 +1271,7 @@ def build_app() -> Application:
     cb = CallbackQueryHandler
     conv = ConversationHandler(
         entry_points=[
-            CommandHandler("start", start_cmd), CommandHandler("cancel", cancel_cmd), CommandHandler("report", report_cmd), CommandHandler("setdb", setdb_cmd), CommandHandler("setshop", setshop_cmd),
+            CommandHandler("start", start_cmd), CommandHandler("cancel", cancel_cmd), CommandHandler("report", report_cmd), CommandHandler("health", health_cmd), CommandHandler("setdb", setdb_cmd), CommandHandler("setshop", setshop_cmd),
             cb(back_cb, pattern=r"^back$"), cb(report_cb, pattern=r"^rp:(today|yday)$"),
             cb(create_entry, pattern=r"^c:(quick|pick)$"),
             cb(tpl_new, pattern=r"^t:new$"), cb(tpl_edit_field, pattern=r"^te:(name|gb|days):\d+$"),
@@ -1192,6 +1282,7 @@ def build_app() -> Application:
             cb(db_start, pattern=r"^db:start$"), cb(tpl_menu, pattern=r"^t:menu$"), cb(tpl_action, pattern=r"^t:(sel|del|mode|edit):\d+$"),
             cb(list_users, pattern=r"^l:"), cb(stats, pattern=r"^stats$"), cb(core_cb, pattern=r"^core:(ask|go):\w+$"),
             cb(export_cb, pattern=r"^export$"),
+            cb(extra_cb, pattern=r"^x:(soon|reps|audit|health|backup|pause(:(shop|rep))?)$"),
             cb(user_action, pattern=r"^u:(view|qr|rst|rev|tg|del|delok|undo):"),
         ],
         states={
