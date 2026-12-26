@@ -14,7 +14,7 @@ REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/$REPO/$BRANCH}"
 REPO_TAR="${REPO_TAR:-https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH}"
 DIR="/opt/rebecca-bot"
 # فقط برای حالت پشتیبان (اگر دانلود کل مخزن ممکن نبود): فهرست کامل فایل‌های لازم برای اجرا
-FILES="store.py common.py sales.py shop.py zarinpal.py ops.py tlsutil.py sessions.py rbac.py secheaders.py secretbox.py chainlog.py checker.py doctor.py bot.py webapp.py run_web.py index.html classic.html login.html miniapp.html requirements.txt"
+FILES="store.py common.py sales.py shop.py zarinpal.py ops.py tlsutil.py sessions.py rbac.py secheaders.py secretbox.py chainlog.py checker.py doctor.py bot.py webapp.py run_web.py index.html login.html miniapp.html requirements.txt"
 BOT_UNIT="/etc/systemd/system/rebecca-bot.service"
 WEB_UNIT="/etc/systemd/system/rebecca-webapp.service"
 BIN="/usr/local/bin/rebecca-bot"
