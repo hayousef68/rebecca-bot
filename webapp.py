@@ -1343,6 +1343,51 @@ async def rep_buy(r: RepBuyReq, request: Request, rep=Depends(rep_guard)):
         return await _rep_buy(r, rid, txid)
 
 
+_rep_create_lock = asyncio.Lock()
+
+
+async def _create_rep_account(api, pid: str, names: list[str], tpl: dict, svc) -> tuple[list, list]:
+    """ساخت اکانت نماینده. قبل از هر ساخت مطمئن می‌شود نام آزاد است؛ اکانتی که از قبل وجود داشته هرگز تحویل داده نمی‌شود."""
+    name, failed = names[0], []
+
+    async def lookup(n: str) -> dict | None:
+        try:
+            u = await api.request("GET", api.upath(n))
+        except C.RebeccaError as e:
+            if e.status == 404:
+                return None
+            raise
+        return u if isinstance(u, dict) and u.get("username") else None
+
+    for _ in range(8):
+        try:
+            taken = await lookup(name) is not None
+        except Exception:  # noqa: BLE001
+            return [], [(name, "بررسی پنل ناموفق بود")]
+        if not taken:
+            try:
+                results, failed = await C.create_users(api, [name], tpl, svc, concurrency=1)
+            except Exception:  # noqa: BLE001
+                results, failed = [], [(name, "خطای پنل")]
+            if results:
+                return results, []
+            if not failed or "قبل" not in failed[0][1]:
+                # شکست مبهم (مثلاً timeout): نام قبل از ساخت آزاد بود؛ اگر حالا هست و مال کسی نیست، ساخت ما انجام شده
+                try:
+                    u = await lookup(name)
+                except Exception:  # noqa: BLE001
+                    u = None
+                if u and not C.rep_owner(load_config(), pid, name):
+                    return [{"username": name, "sub": api.full_sub(u.get("subscription_url", ""))}], []
+                return [], failed
+        failed = [(name, "از قبل وجود دارد")]
+        m = re.fullmatch(r"(.*?)(\d+)", name)
+        if not m:
+            break
+        name = C.make_names(m.group(1), int(m.group(2)) + 1, 1, 1)[0]
+    return [], failed
+
+
 async def _rep_buy(r: RepBuyReq, rid: str, txid: str):
     done = _idem_get(txid)
     if done:
@@ -1380,24 +1425,11 @@ async def _rep_buy(r: RepBuyReq, rid: str, txid: str):
         raise HTTPException(402, "موجودی کافی نیست.")
     if w.get("dup"):
         return await _replay_buy(w["tx"], cfg, rid, rp, tpl)
-    results, failed = [], []
-    for attempt in range(4):                                       # اگر هم‌زمان کسی همان شماره را گرفت، شماره‌ی بعدی
-        try:
-            results, failed = await C.create_users(api, names, tpl, svc, concurrency=1)
-        except Exception:  # noqa: BLE001
-            results, failed = [], [(names[0], "خطای پنل")]
-        if results or not failed or "قبل" not in failed[0][1]:
-            break
-        m = re.fullmatch(r"(.*?)(\d+)", names[0])
-        names = C.make_names(m.group(1), int(m.group(2)) + 1, 1, 1) if m else names
-    if not results and failed and "قبل" not in failed[0][1]:
-        # شکست مبهم (مثلاً timeout): ممکن است پنل اکانت را ساخته باشد؛ اگر وجود دارد پول برنمی‌گردد و موفق حساب می‌شود
-        try:
-            u = await api.request("GET", api.upath(names[0]))
-            if u and u.get("username"):
-                results = [{"username": names[0], "sub": api.full_sub((u or {}).get("subscription_url", ""))}]
-        except Exception:  # noqa: BLE001
-            pass
+    async with _rep_create_lock:                                   # دو نماینده هم‌زمان یک شماره را نگیرند
+        results, failed = await _create_rep_account(api, pid, names, tpl, svc)
+    if results:
+        names = [results[0]["username"]]
+        sale_meta["username"] = names[0]
     if not results:
         ok = await _refund_safely(rid, txid, f"بازگشت وجه — ساخت {names[0]} ناموفق بود", sale_meta)
         msg = "ساخت اکانت ناموفق بود: " + (failed[0][1] if failed else "نامشخص")
@@ -2983,12 +3015,10 @@ async def tpl_save(r: TplReq):
         d = dict(items)
         d[r.name] = {"gb": gb, "days": r.days, "mode": r.mode, "kind": r.kind, "price": r.price}
         c["templates"] = d
-        if r.name != old:                                              # تغییر نام: انتخاب تمپلت‌های نماینده‌ها هم به‌روز شود
-            for rp in c["reps"].values():
-                rp["tpls"] = [r.name if x == old else x for x in rp.get("tpls", [])]
+        C.rename_template_refs(c, old, r.name)                         # نماینده‌ها، پلن‌های فروشگاه، تست رایگان و سفارش‌های باز
         if c["active_template"] == old or c["active_template"] not in d:
             c["active_template"] = r.name
-        if c.get("active_group_template") == old:
+        if c.get("active_group_template") == r.name:
             c["active_group_template"] = r.name if r.kind == "group" else ""
     update_config(mut)
     _aud("ذخیره تمپلت", r.name, f"حجم: {gb}؛ روز: {r.days}؛ حالت: {r.mode}؛ نوع: {r.kind}؛ قیمت: {r.price}", "sys")

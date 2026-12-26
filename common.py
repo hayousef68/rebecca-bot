@@ -2095,6 +2095,26 @@ def wallet_tx_stale(max_age: int = 600) -> list[dict]:
     return found
 
 
+def rename_template_refs(c: dict, old: str, new: str) -> None:
+    """بعد از تغییر نام تمپلت، همه‌ی ارجاع‌ها به نام قبلی را به‌روز می‌کند. داخل update_config صدا زده شود."""
+    if old == new:
+        return
+    for rp in c["reps"].values():
+        rp["tpls"] = [new if x == old else x for x in rp.get("tpls", [])]
+    shop = c["shop"]
+    for p in shop["plans"]:
+        if p.get("template") == old:
+            p["template"] = new
+    if shop["test"].get("template") == old:
+        shop["test"]["template"] = new
+    for o in shop["orders"]:                       # سفارش‌های هنوز انجام‌نشده هم نام تمپلت را نگه می‌دارند
+        if o.get("tpl") == old:
+            o["tpl"] = new
+    for k in ("active_template", "active_group_template"):
+        if c.get(k) == old:
+            c[k] = new
+
+
 def set_rep_templates(rid: str, names: list[str]) -> list[str]:
     def mut(c):
         if rid not in c["reps"]:

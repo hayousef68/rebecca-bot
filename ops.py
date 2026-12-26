@@ -62,14 +62,21 @@ def format_soon(panel_name: str, items: list[dict], limit: int = 25) -> str:
 
 
 async def reminder_loop(bot):
-    """هر روز در ساعت تنظیم‌شده (به وقت تهران) فهرست کاربران نزدیک به انقضا را برای ادمین‌ها می‌فرستد."""
+    """هر روز در ساعت تنظیم‌شده (به وقت تهران) فهرست کاربران نزدیک به انقضا را برای ادمین‌ها می‌فرستد.
+    ساعت هر ۳۰ ثانیه دوباره خوانده می‌شود تا تغییرش بدون ریستارت و فوراً اعمال شود."""
+    hour, nxt = None, None
     while True:
-        rc = C.load_config()["reminders"]
+        h = min(23, C.load_config()["reminders"]["hour"])
         now = datetime.now(TEHRAN)
-        nxt = now.replace(hour=min(23, rc["hour"]), minute=0, second=15, microsecond=0)
-        if nxt <= now:
-            nxt += timedelta(days=1)
-        await asyncio.sleep((nxt - now).total_seconds())
+        if h != hour:
+            hour, nxt = h, now.replace(hour=h, minute=0, second=15, microsecond=0)
+            if nxt <= now:
+                nxt += timedelta(days=1)
+        wait = (nxt - now).total_seconds()
+        if wait > 0:
+            await asyncio.sleep(min(wait, 30))
+            continue
+        nxt += timedelta(days=1)
         cfg = C.load_config()
         rc = cfg["reminders"]
         if not (rc["enabled"] and cfg["admin_ids"]):

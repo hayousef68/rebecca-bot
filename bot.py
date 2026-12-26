@@ -358,8 +358,13 @@ async def create_toggle_unpaid(update, context):
 @admin_only
 async def create_go(update, context):
     q = update.callback_query
+    if context.user_data.get("creating"):          # دابل‌کلیک: ساخت قبلی هنوز تمام نشده
+        await q.answer("در حال ساخت است، صبر کنید…")
+        return None
+    cr = context.user_data.pop("cr", None)         # بین بررسی و برداشتن هیچ await نباشد
+    if cr and "names" in cr:
+        context.user_data["creating"] = True
     await q.answer()
-    cr = context.user_data.get("cr")
     if not cr or "names" not in cr:
         await show(update, context, "⚠️ نشست منقضی شد. دوباره شروع کنید.", main_kb())
         return END
@@ -378,9 +383,11 @@ async def create_go(update, context):
             except TelegramError:
                 pass
 
-    await progress(0, len(names))
-    results, failed = await C.create_users(get_api(cr["pid"]), names, tpl, cr["service_id"], on_progress=progress)
-    context.user_data.clear()
+    try:
+        await progress(0, len(names))
+        results, failed = await C.create_users(get_api(cr["pid"]), names, tpl, cr["service_id"], on_progress=progress)
+    finally:
+        context.user_data.clear()
     if results and len(names) == 1 and cr.get("unpaid"):
         await asyncio.to_thread(C.unpaid_mark, cr["pid"], results[0]["username"], None)
 
@@ -557,8 +564,7 @@ async def tpl_edit_value(update, context):
             def ren(c):
                 items = [(text if k == te["name"] else k, v) for k, v in c["templates"].items()]
                 c["templates"] = dict(items)
-                if c["active_template"] == te["name"]:
-                    c["active_template"] = text
+                C.rename_template_refs(c, te["name"], text)
             update_config(ren)
         else:
             val = parse_nonneg(text, as_int=te["field"] == "days")
