@@ -2719,7 +2719,8 @@ function tplOptions(entries, mkOpt) {
 // «پلن بعدی»: فقط تمپلت‌های تکی، هر ماه جدا (۱ ماهه، ۲ ماهه، …) و داخل هر ماه از کم‌حجم به پرحجم (نامحدود آخر)
 function nextPlanOptions(entries, mkOpt) {
   const vol = e => +e[1].gb || Infinity;
-  return groupByMonth(entries.filter(([, t]) => (t.kind || 'single') !== 'group'))
+  const singles = entries.filter(([, t]) => (t.kind || 'single') !== 'group');
+  return groupByMonth(singles.length ? singles : entries)
     .map(g => h('optgroup', { label: g.label }, [...g.items].sort((a, b) => vol(a) - vol(b)).map(mkOpt)));
 }
 const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربران'], ['home', 'home', 'خانه'], ['tools', 'tools', 'ابزار'], ['tpl', 'tpl', 'تمپلت'], ['shop', 'shop', 'فروشگاه'], ['set', 'set', 'تنظیمات']];
