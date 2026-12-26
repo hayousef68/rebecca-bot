@@ -5706,7 +5706,8 @@ async function vSet() {
     const dAmt = moneyIn(r.debt || 0, 'مبلغ بدهی (تومان)'), pyAmt = moneyIn((r.debt_pay && r.debt_pay.amount) || 0, 'مبلغ واریزشده');
     const asDebtChk = h('input', { type: 'checkbox', checked: true });
     const wAmt = moneyIn(0, 'مبلغ (تومان)'), wNote = h('input', { placeholder: 'توضیح (اختیاری)', maxlength: 120 }), logBox = h('div', { hidden: true });
-    const tplBox = h('div', {}, monthRows(tplEntries(S.st || {}), ([n, t]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' },
+    const repTpls = tplEntries(S.st || {}).filter(([, t]) => t.kind === 'group');
+    const tplBox = h('div', {}, repTpls.length ? null : h('p', { class: 'hint' }, 'هنوز تمپلت همکاری ندارید؛ از تب «تمپلت» یک تمپلت با نوع «همکاری» و قیمت بسازید.'), monthRows(repTpls, ([n, t]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' },
       h('input', { type: 'checkbox', value: n, checked: (r.tpls || []).includes(n) }), h('span', {}, `${n} · ${t.gb ? t.gb + ' گیگ' : '∞'} · ${t.days ? t.days + ' روز' : '∞'} · ${t.kind === 'group' ? 'همکاری' : 'تکی'} — `, h('b', { style: t.price ? 'color:var(--ac)' : 'color:var(--warn)' }, t.price ? toman(t.price) : '⚠️ بدون قیمت (قابل خرید نیست)')))));
     const panSel = h('select', {}, h('option', { value: '' }, '— پنل فعال —'), ((S.st && S.st.panels) || []).map(pn => h('option', { value: pn.id, selected: pn.id === r.panel }, pn.name)));
     const pwI = h('input', { placeholder: 'رمز جدید دستی (حداقل ۶ کاراکتر)', dir: 'ltr', maxlength: 64, autocomplete: 'off', autocapitalize: 'off' });

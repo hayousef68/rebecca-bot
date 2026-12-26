@@ -1033,9 +1033,9 @@ async def rep_status(r: RepStatusReq, rep=Depends(rep_guard)):
 
 
 def _rep_templates(cfg: dict, rep: dict) -> dict:
-    """تمپلت‌هایی که ادمین برای این نماینده فعال کرده و قیمت دارند."""
+    """تمپلت‌های همکاری که ادمین برای این نماینده فعال کرده و قیمت دارند (تمپلت تکی برای نماینده نیست)."""
     allowed = set(rep["tpls"])                                      # ترتیب نمایش = ترتیب سراسری تمپلت‌ها (ادمین از تب «تمپلت» تعیین می‌کند)
-    return {n: t for n, t in cfg["templates"].items() if n in allowed and t.get("price", 0) > 0}
+    return {n: t for n, t in cfg["templates"].items() if n in allowed and t.get("kind") == "group" and t.get("price", 0) > 0}
 
 
 async def _notify_admins(cfg: dict, text: str):
