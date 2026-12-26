@@ -687,12 +687,41 @@ html.desk .bulkbar { bottom:20px; inset-inline:20px; }
 }
 .pick.big .cap { display:none; }
 .item[class*=" s-"]>summary::after { display:none; }
+
+/* ───── اندازه‌های جمع‌وجورتر ───── */
+#pgtitle { font-size:19px; }
+header { padding-top:calc(12px + env(safe-area-inset-top)); padding-bottom:40px; }
+.hdr-tools .pill,.hdr-tools #psel { min-height:34px; min-width:34px; }
+.pill svg { width:16px; height:16px; }
+html.has-more:not(.desk) #uibtn { display:none; }
+html:not(.desk) nav { padding:4px; }
+html:not(.desk) nav button { min-height:44px; font-size:10.5px; gap:1px; }
+nav button svg { width:19px; height:19px; }
+html:not(.desk) nav.main-nav button[data-k=create] svg { width:40px; height:40px; padding:9px; margin-top:-18px; border-width:3px; }
+html:not(.desk) body { --navh:54px; }
+.sheet button { min-height:44px; font-size:var(--fs-sm); } .sheet svg { width:19px; height:19px; }
+html.desk nav button { min-height:40px; } html.desk nav button svg { width:17px; height:17px; }
+.tilegrid { gap:8px; }
+.tilegrid>.item.acc>summary { flex-direction:row; flex-wrap:wrap; align-items:center; align-content:center; gap:4px 8px; min-height:0; padding:11px 10px; }
+.tilegrid>.item.acc>summary .ic { width:28px; height:28px; border-radius:9px; font-size:14px; }
+.tilegrid>.item.acc>summary .nm { flex:1; min-width:0; font-size:var(--fs-sm); }
+.tilegrid>.item.acc>summary .sub { font-size:11px; -webkit-line-clamp:1; }
+.qa i { width:44px; height:44px; } .qa i svg { width:19px; height:19px; } .qa b { font-size:var(--fs-xs); }
+.u-ring { width:38px; height:38px; } .u-ring i { width:30px; height:30px; font-size:10px; }
+.qact { width:32px; height:32px; font-size:13px; }
+.pick.big button { min-height:62px; padding:8px 12px; border-radius:14px; } .pick.big button b { font-size:var(--fs-lg); }
+.pick button { min-height:38px; }
+.tgrid button { min-height:82px; } .tgrid button span { font-size:17px; }
+.sbox input,.hsearch input { min-height:46px; }
+.cform>.btns .btn { min-height:44px; font-size:var(--fs-sm); }
+.stepper button { height:46px; width:42px; } .cform input,.cform select { min-height:46px; }
+.dhead b { font-size:var(--fs-lg); } .dhead button { width:34px; height:34px; font-size:15px; }
 </style>
 
 </head>
 <body>
 <div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۴.۰</small></div></div>
-<header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5h4"/></svg><i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج" title="خروج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg></button></div></header>
+<header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5h4"/></svg><i id="notifbadge" class="nbadge" hidden></i></button><button id="uibtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="رفتن به قالب قبلی" aria-label="رفتن به قالب قبلی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج" title="خروج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg></button></div></header>
 <nav id="nav"></nav>
 <div id="alertbar"></div>
 <main id="view"></main>
@@ -1253,6 +1282,7 @@ function empty(kind, title, hint) {
 
 const S = { st: null, panel: null, tab: 'create', users: { q: '', status: '', scope: 'panel', label: '', off: 0 }, last: null };
 const ICONS = {
+  swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
   more: '<circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   theme: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>',
@@ -1309,6 +1339,12 @@ function tplOptions(entries, mkOpt) {
   if (gs.length < 2) return entries.map(e => mkOpt(e));
   return gs.map(g => h('optgroup', { label: g.label }, g.items.map(e => mkOpt(e))));
 }
+// «پلن بعدی»: فقط تمپلت‌های تکی، هر ماه جدا (۱ ماهه، ۲ ماهه، …) و داخل هر ماه از کم‌حجم به پرحجم (نامحدود آخر)
+function nextPlanOptions(entries, mkOpt) {
+  const vol = e => +e[1].gb || Infinity;
+  return groupByMonth(entries.filter(([, t]) => (t.kind || 'single') !== 'group'))
+    .map(g => h('optgroup', { label: g.label }, [...g.items].sort((a, b) => vol(a) - vol(b)).map(mkOpt)));
+}
 const TABS = [['create', 'create', 'ساخت'], ['users', 'users', 'کاربران'], ['home', 'home', 'خانه'], ['tools', 'tools', 'ابزار'], ['tpl', 'tpl', 'تمپلت'], ['shop', 'shop', 'فروشگاه'], ['set', 'set', 'تنظیمات']];
 
 const NAV_SEC = { create: 'عملیات', tpl: 'مدیریت', set: 'سیستم' };                         // عنوان بخش‌ها (فقط در سایدبار دسکتاپ دیده می‌شود)
@@ -1362,7 +1398,7 @@ function addHead(d) {
   if (!d.open || !body || d.closest('.m-box') || body.querySelector(':scope > .dhead')) return;
   const nm = d.querySelector(':scope > summary .u-name, :scope > summary .nm');
   const x = h('button', { type: 'button', 'aria-label': 'بستن', onclick: () => { d.open = false; const sm = d.querySelector(':scope > summary'); if (sm) sm.focus({ preventScroll: true }); } }, '✕');
-  body.prepend(h('div', { class: 'dhead' }, h('b', {}, nm ? nm.textContent : ''), x));
+  body.prepend(h('div', { class: 'dhead' }, h('b', {}, !nm ? '' : nm.classList.contains('u-name') ? nm.textContent : ([...nm.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()) || nm).textContent), x));
 }
 const openDrawers = () => [...document.querySelectorAll('main details.item[open]')];
 document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.item')) setTimeout(() => addHead(d), 0); }, true);
@@ -1420,6 +1456,7 @@ function openMore(extra) {
       h('hr', {}),
       row('eye', document.documentElement.classList.contains('priv') ? 'نمایش مبالغ' : 'پنهان کردن مبالغ', tap('#privbtn')),
       row('theme', 'تغییر قالب رنگی', tap('#themebtn')),
+      row('swap', 'رفتن به قالب قبلی', tap('#uibtn')),
       row('out', 'خروج از پنل', tap('#out'), 'danger')));
   document.body.append(back);
   document.addEventListener('keydown', esc, true);
@@ -1762,6 +1799,7 @@ async function setPanel(id) {
   $('#psel').value = id; await go(S.tab);
 }
 try { const d = $('#pgdate'); if (d) d.textContent = new Date().toLocaleDateString('fa-IR', window.innerWidth < 640 ? { month: 'short', day: 'numeric' } : { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }); } catch {}
+$('#uibtn').onclick = () => { document.cookie = 'rb_ui=classic; path=/; max-age=31536000; SameSite=Lax'; location.reload(); };
 const sbo = $('#sbout'); if (sbo) sbo.onclick = () => $('#out').click();
 $('#out').onclick = async () => { try { await fetch('/api/logout', { method: 'POST', headers: { 'X-Requested-With': 'rebecca' } }); } catch {} location.href = '/login'; };
 const mount = (...n) => $('#view').replaceChildren(...n.filter(x => x != null));
@@ -2263,7 +2301,7 @@ function _userItemFull(u, parent, tab, d) {
   const nD = h('input', { type: 'number', min: 0, placeholder: 'روز', dir: 'ltr', inputmode: 'numeric' });
   const nrid = 'nr' + Math.random().toString(36).slice(2, 8);
   const nRem = h('input', { type: 'checkbox', id: nrid, checked: !!S.st?.defaults?.next_add_remaining });
-  const nTpl = h('select', {}, h('option', { value: '' }, 'پر کردن از تمپلت…'), entries.map(([n, t]) => h('option', { value: n }, `${n} — ${t.gb || '∞'}GB / ${t.days || '∞'}d`)));
+  const nTpl = h('select', {}, h('option', { value: '' }, 'پر کردن از تمپلت…'), nextPlanOptions(entries, ([n, t]) => h('option', { value: n }, `${n} — ${t.gb || '∞'}GB / ${t.days || '∞'}d`)));
   nTpl.onchange = () => { const t = S.st.templates[nTpl.value]; if (t) { nG.value = t.gb; nD.value = t.days; } };
   const nAdd = h('button', { class: 'btn sm pri', type: 'button' }, '➕ افزودن پلن');
   nAdd.onclick = () => run(nAdd, async () => {
@@ -2876,7 +2914,7 @@ function repItem(u) {
     if (!await uiConfirm(`«${u.username}» با تمپلت «${t.name}» به مبلغ ${toman(t.price)} تمدید شود؟ مصرف قبلی صفر می‌شود.`, { title: '🔄 تأیید تمدید', okText: 'تمدید شود' })) return;
     const r = await api('/rep/renew', 'POST', { username: u.username, pid: u.pid, template: t.name });
     if (REP.setBal) REP.setBal(r.balance); toast('✅ تمدید شد · موجودی: ' + toman(r.balance)); if (REP.reload) REP.reload(); });
-  const npSel = h('select', {}, REP.tpls.map(t => h('option', { value: t.name }, `${t.name} — ${toman(t.price)}`)));
+  const npSel = h('select', {}, nextPlanOptions(REP.tpls.map(t => [t.name, t]), ([, t]) => h('option', { value: t.name }, `${t.name} — ${t.gb || '∞'}GB · ${toman(t.price)}`)));
   const npList = h('div', { class: 'hint', style: 'margin:6px 0 0' });
   const renderNp = () => { const l = u.next_plans || []; npList.textContent = l.length ? '🔁 در صف: ' + l.map(x => `${x.gb ? x.gb + ' گیگ' : 'نامحدود'} · ${x.days ? x.days + ' روز' : 'نامحدود'}`).join(' ← ') : '⚪ پلن بعدی ثبت نشده'; };
   renderNp();
@@ -2887,7 +2925,7 @@ function repItem(u) {
     const r = await api('/rep/next-plan', 'POST', { username: u.username, pid: u.pid, template: t.name });
     u.next_plans = r.next_plans || u.next_plans; renderNp();
     if (REP.setBal) REP.setBal(r.balance); toast('✅ پلن بعدی ثبت شد · موجودی: ' + toman(r.balance)); });
-  const nextBox = (REP.canNext && REP.tpls.length) ? h('div', { class: 'unpaid-opt' }, h('b', { style: 'font-size:var(--fs-sm)' }, '🔁 پلن بعدی (شارژ خودکار بعد از اتمام)'), h('div', { style: 'margin-top:6px' }, npSel), h('div', { class: 'btns', style: 'margin-top:6px' }, npBtn), npList) : null;
+  const nextBox = (REP.canNext && npSel.options.length) ? h('div', { class: 'unpaid-opt' }, h('b', { style: 'font-size:var(--fs-sm)' }, '🔁 پلن بعدی (شارژ خودکار بعد از اتمام)'), h('div', { style: 'margin-top:6px' }, npSel), h('div', { class: 'btns', style: 'margin-top:6px' }, npBtn), npList) : null;
   const renewBox = REP.tpls.length ? h('div', { class: 'unpaid-opt' }, h('b', { style: 'font-size:var(--fs-sm)' }, '🔄 تمدید این کاربر'), h('div', { style: 'margin-top:6px' }, rnSel), h('div', { class: 'btns', style: 'margin-top:6px' }, rnBtn)) : null;
   noteIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveNote(); } });
   d.append(h('summary', {}, h('span', { class: 'nm' }, h('i', { class: 'dot' }), u.username, stTag(u.status), paidTag, noteTxt), h('span', { class: 'sub' }, usage(u)),

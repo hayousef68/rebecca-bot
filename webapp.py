@@ -40,7 +40,9 @@ log = logging.getLogger("rebecca.web")
 
 INDEX = os.path.join(C.BASE_DIR, "index.html")
 LOGIN = os.path.join(C.BASE_DIR, "login.html")
+CLASSIC = os.path.join(C.BASE_DIR, "classic.html")        # قالب قبلی؛ با کوکی rb_ui=classic
 _html_cache = {"mtime": 0.0, "data": ""}
+_classic_cache: dict = {"mtime": None, "data": ""}
 _login_cache = {"mtime": 0.0, "data": ""}
 COOKIE = "rb_session"
 COOKIE_REP = "rb_rep"
@@ -297,6 +299,8 @@ async def index(request: Request):
     r = page_guard(request)
     if r is not None:
         return r
+    if request.cookies.get("rb_ui") == "classic" and os.path.isfile(CLASSIC):
+        return HTMLResponse(_read_cached(CLASSIC, _classic_cache), headers=_PAGE_HEADERS)
     return HTMLResponse(_read_cached(INDEX, _html_cache), headers=_PAGE_HEADERS)
 
 
