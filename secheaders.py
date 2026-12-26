@@ -11,7 +11,7 @@ import os
 # 'unsafe-inline' لازم است چون index.html اسکریپت/استایل درون‌خطی دارد؛ بقیه‌ی مبداها بسته‌اند.
 CSP_PAGE = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "font-src 'self' data: https://cdn.jsdelivr.net; "
     "img-src 'self' data: blob:; "
