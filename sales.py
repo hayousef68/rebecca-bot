@@ -12,6 +12,7 @@ import asyncio
 import html as _html
 import logging
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
@@ -369,7 +370,10 @@ def usernames_like(prefix: str) -> list[tuple]:
     conn = _connect()
     try:
         with conn.cursor() as c:
-            c.execute(f"SELECT {n} AS n, {c_} AS c FROM {_ident(sc['users'])} WHERE LOWER({n}) LIKE LOWER(%s)", (like,))
+            # پنل اکانت حذف‌شده را در جدول نگه می‌دارد (status='deleted')؛ در شماره‌گذاری حساب نمی‌شود
+            c.execute(f"SHOW COLUMNS FROM {_ident(sc['users'])} LIKE %s", ("status",))
+            alive = " AND (`status` IS NULL OR `status` <> 'deleted')" if c.fetchone() else ""
+            c.execute(f"SELECT {n} AS n, {c_} AS c FROM {_ident(sc['users'])} WHERE LOWER({n}) LIKE LOWER(%s)" + alive, (like,))
             return [(r["n"], r["c"]) for r in c.fetchall()]
     finally:
         conn.close()
@@ -391,39 +395,39 @@ def username_taken(name: str) -> bool:
         conn.close()
 
 
-def _pick_next(rows: list, prefix: str, floor: int = 0) -> dict:
-    """بزرگ‌ترین شماره‌ی این پیشوند + ۱؛ ترتیب یا زمان ساخت هیچ اثری ندارد تا شماره هرگز به عقب برنگردد.
-    floor: بزرگ‌ترین شماره‌ای که خود ربات قبلاً ثبت کرده (محافظت در برابر دیتابیس قدیمی یا ناقص)."""
+_SEQ_WINDOW, _SEQ_MIN = 100, 10
+
+
+def _pick_next(rows: list, prefix: str) -> dict:
+    """شماره‌ی بعدی = شماره‌ی آخرین اکانتِ ساخته‌شده در پنل + ۱.
+    فقط شماره‌های پرت (کمتر از ۱۰ شماره در فاصله‌ی ۱۰۰تایی، مثل MS_87121 وسط MS_106xx) کنار گذاشته می‌شوند."""
     rx = re.compile(r"^" + re.escape(prefix) + r"(\d+)$", re.I | re.A)
-    top, last, shown = 0, "", prefix
+    items = []
     for r in rows:
-        name = str((r[0] if isinstance(r, (tuple, list)) else r) or "").translate(_DIGITS)
+        name, created = (r if isinstance(r, (tuple, list)) else (r, None))
+        name = str(name or "").translate(_DIGITS)
         m = rx.match(name)
-        if m and int(m.group(1)) > top:
-            top, last, shown = int(m.group(1)), name, name[:len(prefix)]
-    if floor > top:
-        log.warning("next_number: panel max %s%s is behind bot records %s%s", prefix, top, prefix, floor)
-    return {"prefix": shown, "last": last, "next": max(top, floor) + 1, "max": ""}
-
-
-def _known_max(prefix: str) -> int:
-    """بزرگ‌ترین شماره‌ی این پیشوند در سوابق خود ربات (نماینده‌ها، مشتری‌ها، سفارش‌ها)."""
-    cfg = load_config()
-    shop = cfg.get("shop") or {}
-    names = [u for m in (cfg.get("rep_users") or {}).values() for u in m]
-    names += [x.get("u") for c in (shop.get("customers") or {}).values() for x in c.get("services") or []]
-    names += [o.get("username") for o in shop.get("orders") or []]
-    rx = re.compile(r"^" + re.escape(prefix) + r"(\d+)$", re.I | re.A)
-    return max((int(m.group(1)) for m in (rx.match(str(n or "")) for n in names) if m), default=0)
+        if m:
+            items.append((str(created or ""), int(m.group(1)), name))
+    if not items:
+        return {"prefix": prefix, "last": "", "next": 1, "max": ""}
+    nums = sorted({i[1] for i in items})
+    normal = set()
+    for low, high in zip(nums, nums[_SEQ_MIN - 1:]):
+        if high - low <= _SEQ_WINDOW:
+            normal.update(n for n in nums[bisect_left(nums, low):bisect_right(nums, high)])
+    last = max((i for i in items if not normal or i[1] in normal), key=lambda x: (x[0], x[1]))
+    top = max(items, key=lambda x: x[1])
+    return {"prefix": last[2][:len(prefix)], "last": last[2], "next": last[1] + 1,
+            "max": top[2] if top[1] > last[1] else ""}
 
 
 async def next_number(api, prefix: str, use_db: bool = True) -> dict:
-    """شماره‌ی بعدی = بزرگ‌ترین شماره + ۱. اول از دیتابیس پنل، اگر نشد از API پنل (همه‌ی صفحه‌ها)."""
+    """شماره‌ی بعدی = آخرین اکانت ساخته‌شده + ۱. اول از دیتابیس پنل، اگر نشد از API پنل (همه‌ی صفحه‌ها)."""
     prefix = (prefix or "").strip()
-    floor = _known_max(prefix)
     if use_db and (load_config()["sales"].get("db") or {}).get("name"):
         try:
-            return _pick_next(await asyncio.to_thread(usernames_like, prefix), prefix, floor)
+            return _pick_next(await asyncio.to_thread(usernames_like, prefix), prefix)
         except Exception as e:  # noqa: BLE001
             log.warning("next_number via db failed: %s", e)
     rows, off = [], 0
@@ -431,11 +435,11 @@ async def next_number(api, prefix: str, use_db: bool = True) -> dict:
         res = await api.request("GET", "/api/users", params={"offset": off, "limit": 200, "search": prefix})
         users = res.get("users", []) if isinstance(res, dict) else (res or [])
         total = res.get("total") if isinstance(res, dict) else None
-        rows += [u.get("username", "") for u in users]
+        rows += [(u.get("username", ""), u.get("created_at")) for u in users]
         off += len(users)
         if not users or (off >= total if isinstance(total, int) else len(users) < 200):
             break
-    return _pick_next(rows, prefix, floor)
+    return _pick_next(rows, prefix)
 
 
 def fetch_events(day: str, partial: bool, include_hidden: bool = False) -> list[dict]:
