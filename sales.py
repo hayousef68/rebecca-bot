@@ -375,46 +375,67 @@ def usernames_like(prefix: str) -> list[tuple]:
         conn.close()
 
 
-def _pick_next(rows: list, prefix: str, recent: int = 5) -> dict:
-    """آخرین کاربر «ساخته‌شده» را پیدا می‌کند (نه بزرگ‌ترین عدد) و شماره‌ی بعدی را می‌دهد.
-    از بین ۵ کاربر آخر، بیشترین عدد + ۱ (برای ساخت گروهی هم‌زمان). اگر زمان ساخت نبود، بیشترین عدد."""
+def username_taken(name: str) -> bool:
+    """آیا این نام جایی در دیتابیس کل پنل هست؟ (همه‌ی ادمین‌ها و همه‌ی وضعیت‌ها، بدون حساسیت به بزرگی حروف)
+    اگر دیتابیس پنل تنظیم نشده (یا چند پنل داریم) False؛ آن‌وقت فقط بررسی API انجام می‌شود. خطای اتصال بالا می‌رود."""
+    cfg = load_config()
+    if len(cfg.get("panels") or []) > 1 or not (cfg["sales"].get("db") or {}).get("name"):
+        return False
+    sc = _schema()
+    conn = _connect()
+    try:
+        with conn.cursor() as c:
+            c.execute(f"SELECT 1 FROM {_ident(sc['users'])} WHERE LOWER({_ident(sc['u_name'])}) = LOWER(%s) LIMIT 1", (name,))
+            return c.fetchone() is not None
+    finally:
+        conn.close()
+
+
+def _pick_next(rows: list, prefix: str, floor: int = 0) -> dict:
+    """بزرگ‌ترین شماره‌ی این پیشوند + ۱؛ ترتیب یا زمان ساخت هیچ اثری ندارد تا شماره هرگز به عقب برنگردد.
+    floor: بزرگ‌ترین شماره‌ای که خود ربات قبلاً ثبت کرده (محافظت در برابر دیتابیس قدیمی یا ناقص)."""
     rx = re.compile(r"^" + re.escape(prefix) + r"(\d+)$", re.I | re.A)
-    items = []
+    top, last, shown = 0, "", prefix
     for r in rows:
-        name, created = (r if isinstance(r, (tuple, list)) else (r, None))
-        m = rx.match(str(name or "").translate(_DIGITS))
-        if m:
-            items.append((str(created or ""), int(m.group(1)), str(name)))
-    if not items:
-        return {"prefix": prefix, "last": "", "next": 1, "max": ""}
-    top = max(items, key=lambda x: x[1])                       # بیشترین عدد کل
-    if any(i[0] for i in items):
-        pool = sorted(items, key=lambda x: (x[0], x[1]))[-recent:]
-        pick = max(pool, key=lambda x: x[1])
-    else:
-        pick = top
-    return {"prefix": pick[2][:len(prefix)], "last": pick[2], "next": pick[1] + 1,
-            "max": top[2] if top[1] > pick[1] else ""}
+        name = str((r[0] if isinstance(r, (tuple, list)) else r) or "").translate(_DIGITS)
+        m = rx.match(name)
+        if m and int(m.group(1)) > top:
+            top, last, shown = int(m.group(1)), name, name[:len(prefix)]
+    if floor > top:
+        log.warning("next_number: panel max %s%s is behind bot records %s%s", prefix, top, prefix, floor)
+    return {"prefix": shown, "last": last, "next": max(top, floor) + 1, "max": ""}
+
+
+def _known_max(prefix: str) -> int:
+    """بزرگ‌ترین شماره‌ی این پیشوند در سوابق خود ربات (نماینده‌ها، مشتری‌ها، سفارش‌ها)."""
+    cfg = load_config()
+    shop = cfg.get("shop") or {}
+    names = [u for m in (cfg.get("rep_users") or {}).values() for u in m]
+    names += [x.get("u") for c in (shop.get("customers") or {}).values() for x in c.get("services") or []]
+    names += [o.get("username") for o in shop.get("orders") or []]
+    rx = re.compile(r"^" + re.escape(prefix) + r"(\d+)$", re.I | re.A)
+    return max((int(m.group(1)) for m in (rx.match(str(n or "")) for n in names) if m), default=0)
 
 
 async def next_number(api, prefix: str, use_db: bool = True) -> dict:
-    """آخرین نام‌کاربری ساخته‌شده با این پیشوند و شماره‌ی بعدی.
-    اول از دیتابیس (سبک‌تر)، اگر نبود از جستجوی API پنل."""
+    """شماره‌ی بعدی = بزرگ‌ترین شماره + ۱. اول از دیتابیس پنل، اگر نشد از API پنل (همه‌ی صفحه‌ها)."""
     prefix = (prefix or "").strip()
+    floor = _known_max(prefix)
     if use_db and (load_config()["sales"].get("db") or {}).get("name"):
         try:
-            return _pick_next(await asyncio.to_thread(usernames_like, prefix), prefix)
+            return _pick_next(await asyncio.to_thread(usernames_like, prefix), prefix, floor)
         except Exception as e:  # noqa: BLE001
             log.warning("next_number via db failed: %s", e)
     rows, off = [], 0
     while off < 50000:
         res = await api.request("GET", "/api/users", params={"offset": off, "limit": 200, "search": prefix})
         users = res.get("users", []) if isinstance(res, dict) else (res or [])
-        rows += [(u.get("username", ""), u.get("created_at")) for u in users]
-        if len(users) < 200:
+        total = res.get("total") if isinstance(res, dict) else None
+        rows += [u.get("username", "") for u in users]
+        off += len(users)
+        if not users or (off >= total if isinstance(total, int) else len(users) < 200):
             break
-        off += 200
-    return _pick_next(rows, prefix)
+    return _pick_next(rows, prefix, floor)
 
 
 def fetch_events(day: str, partial: bool, include_hidden: bool = False) -> list[dict]:

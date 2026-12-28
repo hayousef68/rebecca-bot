@@ -1361,7 +1361,7 @@ async def _create_rep_account(api, pid: str, names: list[str], tpl: dict, svc) -
 
     for _ in range(8):
         try:
-            taken = await lookup(name) is not None
+            taken = await lookup(name) is not None or await asyncio.to_thread(sales.username_taken, name)
         except Exception:  # noqa: BLE001
             return [], [(name, "بررسی پنل ناموفق بود")]
         if not taken:

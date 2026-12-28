@@ -895,6 +895,12 @@ async def _do_buy(oid: str) -> dict:
                     if e.status != 404:
                         raise FulfilError(f"بررسی پنل ناموفق بود: {e}", False) from e
                     pre_exists = False
+                if not pre_exists:            # بررسی دوم: دیتابیس کل پنل
+                    try:
+                        pre_exists = await asyncio.to_thread(sales.username_taken, name)
+                    except Exception as e:  # noqa: BLE001
+                        log.exception("shop db check")
+                        raise FulfilError("بررسی دیتابیس پنل ناموفق بود؛ اکانتی ساخته نشد.", False) from e
                 if pre_exists:
                     m = re.fullmatch(r"(.*?)(\d+)", name)
                     if not m:
