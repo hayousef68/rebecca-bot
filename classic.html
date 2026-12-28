@@ -2965,7 +2965,7 @@ function accessCards() {
   return { staff, ip, pause };
 }
 /* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
-const UI_VERSION = '3.3';
+const UI_VERSION = '3.4';
 const goTool = (id, set) => { if (feat('ui_tools')) { S.toolAt = id; go('tools'); } else { S.setOpen = set; go('set'); } };   // «ابزار» خاموش است: همان بخش در تنظیمات باز می‌شود
 function quickStrip() {
   if (!feat('ui_strip')) return null;

@@ -582,6 +582,20 @@ def _chan_url(ch: dict) -> str:
 _trust: dict[int, float] = {}               # کاربرهایی که وقتی بررسی ممکن نبود «عضو شدم» زدند (۲۴ ساعت اعتماد)
 
 
+async def _get_member(bot: Bot, chat, uid: int):
+    """وضعیت عضویت؛ فقط در تایم‌اوت/خطای شبکه تا ۳ بار تلاش می‌کند (خطای تنظیم کانال فوراً بالا می‌رود)."""
+    for attempt in range(1, 4):
+        try:
+            return await asyncio.wait_for(bot.get_chat_member(chat, uid), 7)
+        except Exception as e:  # noqa: BLE001
+            # در کتابخانه‌ی تلگرام BadRequest هم زیرمجموعه‌ی NetworkError است
+            names = {c.__name__ for c in type(e).__mro__}
+            transient = isinstance(e, asyncio.TimeoutError) or ("NetworkError" in names and "BadRequest" not in names)
+            if not transient or attempt == 3:
+                raise
+            await asyncio.sleep(attempt)
+
+
 async def missing_channels(bot: Bot, uid: int) -> list[dict]:
     """کانال‌هایی که کاربر عضو نیست. اگر ربات نتواند بررسی کند (ادمین کانال نیست…)، پیام عضویت باز هم نشان داده می‌شود
     (فروشگاه قفل نمی‌ماند: با زدن «عضو شدم» ۲۴ ساعت اجازه می‌گیرد) و علت دقیق به ادمین‌ها گزارش می‌شود."""
@@ -594,7 +608,7 @@ async def missing_channels(bot: Bot, uid: int) -> list[dict]:
     for ch in chans:
         chat = int(ch["chat"]) if ch["chat"].lstrip("-").isdigit() else ch["chat"]
         try:
-            m = await asyncio.wait_for(bot.get_chat_member(chat, uid), 10)
+            m = await _get_member(bot, chat, uid)
             if m.status in ("left", "kicked") or (m.status == "restricted" and not getattr(m, "is_member", True)):
                 miss.append(ch)
         except Exception as e:  # noqa: BLE001
