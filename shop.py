@@ -1837,7 +1837,7 @@ async def deep(update: Update, context, arg: str) -> bool:
     s, u = shop_cfg(), update.effective_user
     cu = customer_get(u.id) or {}
     if k == "buy":
-        kb = _plans_kb("bp")
+        kb = _buy_kb()
         await show(update, context, _plans_text("🛒 <b>پلن مورد نظر را انتخاب کنید:</b>") if kb else "هنوز پلنی برای فروش تعریف نشده است.", kb or back_kb())
     elif k == "bp" and v:
         await show_plan(update, context, v)
@@ -1951,9 +1951,59 @@ def _active_plans() -> list[tuple[dict, dict]]:
 WIDE = "\u3164" * 42
 
 
+def _plan_days(p: dict, tpls: dict) -> int:
+    return int((tpls.get(p.get("template")) or {}).get("days") or 0)
+
+
+def _month_label(days: int) -> str:
+    if days <= 0:
+        return "بدون محدودیت زمانی"
+    m = round(days / 30)
+    return f"{m} ماهه" if m and abs(days - m * 30) <= 3 else f"{days} روزه"
+
+
+def _month_order(plans: list, tpls: dict) -> list:
+    """کوتاه‌مدت اول؛ داخل هر دسته همان ترتیبی که ادمین چیده است."""
+    return sorted(plans, key=lambda p: _plan_days(p, tpls) or 10**9)
+
+
+def move_plan(c: dict, pid: str, step: int) -> bool:
+    """جابه‌جایی پلن یک پله بالا (-1) یا پایین (+1) داخل دسته‌ی مدت خودش."""
+    plans, tpls = c["shop"]["plans"], c["templates"]
+    i = next((k for k, p in enumerate(plans) if p["id"] == pid), None)
+    if i is None:
+        return False
+    label = _month_label(_plan_days(plans[i], tpls))
+    same = [k for k, p in enumerate(plans) if _month_label(_plan_days(p, tpls)) == label]
+    j = same.index(i) + (1 if step > 0 else -1)
+    if not 0 <= j < len(same):
+        return False
+    plans[i], plans[same[j]] = plans[same[j]], plans[i]
+    return True
+
+
+def _buy_kb(month: str | None = None) -> M | None:
+    """خرید: اگر بیش از یک مدت داریم اول دکمه‌ی مدت، بعد پلن‌های همان مدت."""
+    tpls = C.load_config_ro()["templates"]
+    plans = _month_order([p for p in shop_cfg()["plans"] if p["active"] and p["price"] > 0], tpls)
+    if not plans:
+        return None
+    groups: dict[str, list] = {}
+    for p in plans:
+        groups.setdefault(_month_label(_plan_days(p, tpls)), []).append(p)
+    back = [B("🔙 منوی اصلی", callback_data="home")]
+    if len(groups) > 1 and month not in groups:
+        return M([[B(f"🗓 {label}", callback_data=f"bm:{label}")] for label in groups] + [back])
+    shown = groups[month] if month in groups else plans
+    rows = [[B(f"{p['name']} — {money(p['price'])} تومان", callback_data=f"bp:{p['id']}")] for p in shown]
+    if len(groups) > 1:
+        rows.append([B("◀️ انتخاب مدت دیگر", callback_data="buy")])
+    return M(rows + [back])
+
+
 def _plans_kb(prefix: str, extra: str = "") -> M | None:
     s = shop_cfg()
-    rows = [[B(f"{p['name']} — {money(p['price'])} تومان", callback_data=f"{prefix}:{extra}{p['id']}")] for p in s["plans"] if p["active"] and p["price"] > 0]
+    rows = [[B(f"{p['name']} — {money(p['price'])} تومان", callback_data=f"{prefix}:{extra}{p['id']}")] for p in _month_order(s["plans"], C.load_config_ro()["templates"]) if p["active"] and p["price"] > 0]
     return M(rows + [[B("🔙 منوی اصلی", callback_data="home")]]) if rows else None
 
 
@@ -2298,8 +2348,11 @@ async def on_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     elif cmd == "home":
         await home(update, context)
     elif cmd == "buy":
-        kb = _plans_kb("bp")
+        kb = _buy_kb()
         await show(update, context, _plans_text("🛒 <b>پلن مورد نظر را انتخاب کنید:</b>") if kb else "هنوز پلنی برای فروش تعریف نشده است.", kb or back_kb())
+    elif cmd == "bm":
+        kb = _buy_kb(p[1])
+        await show(update, context, _plans_text("🛒 <b>پلن مورد نظر را انتخاب کنید:</b>"), kb or back_kb())
     elif cmd == "bp":
         await show_plan(update, context, p[1])
     elif cmd == "bw":
@@ -2711,7 +2764,7 @@ async def admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE, p: list) 
         await show(update, context, "✏️ متن جدید را بفرستید (برای پاک کردن بنویسید <code>-</code>).", _adm_back())
     elif sub == "plans":
         await _ans(q, )
-        rows = [[B(("🟢 " if x["active"] else "⚪ ") + f"{x['name']} — {money(x['price'])}", callback_data=f"ad:pl:{x['id']}")] for x in s["plans"]]
+        rows = [[B(("🟢 " if x["active"] else "⚪ ") + f"{x['name']} — {money(x['price'])}", callback_data=f"ad:pl:{x['id']}")] for x in _month_order(s["plans"], C.load_config_ro()["templates"])]
         rows.append([B("➕ پلن جدید", callback_data="ad:pa")])
         await show(update, context, "📦 <b>پلن‌های فروش</b>\nهر پلن به یک تمپلت وصل است (حجم و مدت از همان می‌آید).", _adm_back(rows))
     elif sub == "pa":
@@ -2727,11 +2780,13 @@ async def admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE, p: list) 
             return
         context.user_data["aw"] = ("a_newplan", tpls[i])
         await show(update, context, f"💰 قیمت پلن «{esc(tpls[i])}» را به <b>تومان</b> بفرستید:", _adm_back())
-    elif sub in ("pl", "pt", "pd", "pdy", "ppr", "prn"):
+    elif sub in ("pl", "pt", "pd", "pdy", "ppr", "prn", "pu", "pn"):
         pl = plan_get(s, p[2])
         if not pl:
             await _ans(q, "پلن پیدا نشد.", show_alert=True)
             return
+        if sub in ("pu", "pn"):
+            await asyncio.to_thread(C.update_config, lambda c: move_plan(c, p[2], -1 if sub == "pu" else 1))
         if sub == "pt":
             await asyncio.to_thread(C.update_config, lambda c: plan_get(c["shop"], p[2]).update(active=not pl["active"]))
         elif sub == "pdy":
@@ -2753,7 +2808,7 @@ async def admin_cb(update: Update, context: ContextTypes.DEFAULT_TYPE, p: list) 
         pl = plan_get(shop_cfg(), p[2])
         await show(update, context, f"📦 <b>{esc(pl['name'])}</b>\nتمپلت: {esc(pl['template'])}\nقیمت: {money(pl['price'])} تومان\nوضعیت: {'🟢 فعال' if pl['active'] else '⚪ غیرفعال'}",
                    _adm_back([[B("⚪ غیرفعال/🟢 فعال", callback_data=f"ad:pt:{pl['id']}")], [B("💰 قیمت", callback_data=f"ad:ppr:{pl['id']}"), B("✏️ نام", callback_data=f"ad:prn:{pl['id']}")],
-                              [B("🗑 حذف", callback_data=f"ad:pd:{pl['id']}")], [B("📦 پلن‌ها", callback_data="ad:plans")]]))
+                              [B("⬆️ بالا", callback_data=f"ad:pu:{pl['id']}"), B("⬇️ پایین", callback_data=f"ad:pn:{pl['id']}")], [B("🗑 حذف", callback_data=f"ad:pd:{pl['id']}")], [B("📦 پلن‌ها", callback_data="ad:plans")]]))
     elif sub == "cu":
         await _ans(q, )
         context.user_data["aw"] = ("a_cust",)

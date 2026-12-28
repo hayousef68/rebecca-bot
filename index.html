@@ -2970,7 +2970,7 @@ function accessCards() {
   return { staff, ip, pause };
 }
 /* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
-const UI_VERSION = '3.4';
+const UI_VERSION = '3.5';
 const goTool = (id, set) => { if (feat('ui_tools')) { S.toolAt = id; go('tools'); } else { S.setOpen = set; go('set'); } };   // «ابزار» خاموش است: همان بخش در تنظیمات باز می‌شود
 function quickStrip() {
   if (!feat('ui_strip')) return null;
@@ -4776,7 +4776,13 @@ async function shopPlans(d, body, redraw) {
   body.append(h('div', { class: 'card' }, h('h2', {}, 'پلن جدید'), field('تمپلتِ پلن (حجم و مدت از همان می‌آید)', tpl), field('نام', nm), field('قیمت', price), h('div', { class: 'btns' }, add)));
   const card = h('div', { class: 'card' }, h('h2', {}, `پلن‌های فروش (${d.plans.length.toLocaleString('fa-IR')})`));
   if (!d.plans.length) card.append(empty('search', 'هنوز پلنی ثبت نشده', 'بالا یک تمپلت و قیمت انتخاب کنید تا در ربات فروش نمایش داده شود.'));
-  d.plans.forEach(p => {
+  const daysOf = p => ((d.templates.find(t => t.name === p.template) || {}).days) || 0;
+  const monthOf = n => { const m = Math.round(n / 30); return n <= 0 ? 'بدون محدودیت زمانی' : m && Math.abs(n - m * 30) <= 3 ? `${m} ماهه` : `${n} روزه`; };
+  let lastMonth = null;
+  [...d.plans].sort((a, b) => (daysOf(a) || 1e9) - (daysOf(b) || 1e9)).forEach(p => {
+    const month = monthOf(daysOf(p));
+    if (month !== lastMonth) { card.append(h('h2', {}, '🗓 ' + month)); lastMonth = month; }
+    const move = (dir, label) => { const b = h('button', { class: 'btn sm', type: 'button' }, label); b.onclick = () => run(b, async () => { await api('/shop/plans/' + p.id + '/move/' + dir, 'POST'); await redraw(); }); return b; };
     const nI = h('input', { value: p.name, maxlength: 60 }), pI = moneyIn(p.price, 'قیمت');
     const act = h('input', { type: 'checkbox', checked: p.active });
     const warn = !tplOk.has(p.template) ? '⚠️ تمپلت این پلن حذف شده؛ مشتری نمی‌تواند بخرد.' : p.price <= 0 ? '⚠️ قیمت صفر است؛ مشتری نمی‌تواند بخرد.' : '';
@@ -4786,7 +4792,7 @@ async function shopPlans(d, body, redraw) {
     dl.onclick = async () => { if (await uiConfirm(`پلن «${p.name}» حذف شود؟ (سفارش‌های قبلی دست‌نخورده می‌ماند)`, { title: '🗑 حذف پلن', okText: 'حذف شود', danger: true })) run(dl, async () => { await api('/shop/plans/' + p.id + '/delete', 'POST'); toast('حذف شد'); await redraw(); }); };
     card.append(h('details', { class: 'item' + (p.active ? '' : ' s-disabled') }, h('summary', {}, h('span', { class: 'nm' }, (p.active ? '🟢 ' : '⚪ ') + p.name), h('span', { class: 'sub' }, toman(p.price))),
       h('div', { class: 'body' }, h('p', { class: 'hint' }, 'تمپلت: ' + p.template), warn ? h('p', { class: 'err' }, warn) : null, field('نام', nI), field('قیمت (تومان)', pI),
-        h('label', { class: 'chk' }, act, 'فعال (در ربات نمایش داده شود)'), h('div', { class: 'btns' }, sv, dl))));
+        h('label', { class: 'chk' }, act, 'فعال (در ربات نمایش داده شود)'), h('div', { class: 'btns' }, move('up', '⬆️ بالا'), move('down', '⬇️ پایین'), sv, dl))));
   });
   card.append(h('p', { class: 'hint' }, 'این قیمت‌ها فقط برای ربات فروش مشتری است؛ قیمتِ تمپلت‌ها (برای نماینده‌ها) جداست.'));
   body.append(card);

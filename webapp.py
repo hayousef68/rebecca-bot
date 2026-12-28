@@ -4542,6 +4542,15 @@ def shop_plan_edit(pid: str, r: ShopPlanEditReq):
     return {"ok": True, "plan": out}
 
 
+@app.post("/api/shop/plans/{pid}/move/{direction}", dependencies=[Depends(guard)])
+def shop_plan_move(pid: str, direction: str):
+    if direction not in ("up", "down"):
+        raise HTTPException(400, "جهت نامعتبر است.")
+    update_config(lambda c: shop.move_plan(c, pid, -1 if direction == "up" else 1))
+    _aud("پلن فروشگاه", pid, "تغییر ترتیب", "sys")
+    return {"ok": True}
+
+
 @app.post("/api/shop/plans/{pid}/delete", dependencies=[Depends(guard)])
 def shop_plan_delete(pid: str):
     def mut(c):
