@@ -20,6 +20,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import fcntl
+import os
 import base64
 import hashlib
 import json
@@ -828,6 +831,30 @@ def _lock() -> asyncio.Lock:
     return _create_lock
 
 
+@contextlib.asynccontextmanager
+async def _process_lock():
+    """قفل مشترک بین پروسه‌ی ربات و وب‌پنل؛ قفل asyncio فقط داخل یک پروسه اثر دارد."""
+    path = os.path.join(os.path.dirname(os.path.abspath(C.__file__)), ".shop_create.lock")
+    with open(path, "a") as fh:            # بستن فایل قفل را آزاد می‌کند
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                await asyncio.sleep(0.2)
+        yield
+
+
+def _name_owned(name: str, oid: str, uid: int) -> bool:
+    """آیا این اکانت قبلاً برای مشتری یا سفارش دیگری ثبت شده است؟"""
+    s, low = shop_cfg(), name.lower()
+    if any(k != str(uid) and any(x["u"].lower() == low for x in r.get("services", []))
+           for k, r in s["customers"].items()):
+        return True
+    return any(o["id"] != oid and o.get("kind") == "buy" and o.get("status") == "done"
+               and str(o.get("username") or "").lower() == low for o in s["orders"])
+
+
 def shop_panel(cfg: dict) -> str:
     pid = cfg["shop"].get("panel") or ""
     return pid if pid and C.get_panel(cfg, pid) else cfg["active_panel"]
@@ -867,7 +894,9 @@ async def _do_buy(oid: str) -> dict:
     svc_name = next((s["name"] for s in services if s["id"] == svc_id), str(svc_id))
     prev_name = o.get("username") or ""      # اگر قبلاً نامی برای همین سفارش ثبت شده، یعنی این تلاش مجدد است
     results = None
-    async with _lock():
+    async with _lock(), _process_lock():
+        o = order_get(oid)
+        prev_name = o.get("username") or ""
         reuse = False
         if prev_name:                         # تلاش مجدد: فقط اکانتی را تحویل بده که قطعاً همین سفارش ساخته
             try:
@@ -909,6 +938,8 @@ async def _do_buy(oid: str) -> dict:
                     if e.status != 404:
                         raise FulfilError(f"بررسی پنل ناموفق بود: {e}", False) from e
                     pre_exists = False
+                if not pre_exists:            # سابقه‌ی فروشگاه: نام فروخته‌شده دوباره استفاده نمی‌شود
+                    pre_exists = _name_owned(name, oid, o["uid"])
                 if not pre_exists:            # بررسی دوم: دیتابیس کل پنل
                     try:
                         pre_exists = await asyncio.to_thread(sales.username_taken, name)

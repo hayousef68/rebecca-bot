@@ -80,30 +80,30 @@ def jmonth_start(day: str) -> str:
     return (d - timedelta(days=jd - 1)).strftime("%Y-%m-%d")
 
 
+def _tehran_midnight(day: str) -> datetime:
+    return datetime.combine(date.fromisoformat(day), datetime.min.time(), tzinfo=TEHRAN)
+
+
+def _day_window(d1: str, d2: str) -> tuple[datetime, datetime]:
+    return _tehran_midnight(d1), _tehran_midnight(d2) + timedelta(days=1)
+
+
 def _bounds_days(d1: str, d2: str, partial: bool):
     """از شروع d1 تا پایان d2 (به وقت تهران) → datetime ساده در منطقه‌ی دیتابیس."""
     off = int(load_config()["sales"].get("db_tz_offset_minutes", 0))
-    a = date.fromisoformat(d1)
-    b = date.fromisoformat(d2)
-    s = datetime(a.year, a.month, a.day, tzinfo=TEHRAN)
-    e = datetime(b.year, b.month, b.day, tzinfo=TEHRAN) + timedelta(days=1)
+    s, e = _day_window(d1, d2)
     if partial:
         e = min(e, datetime.now(TEHRAN))
-    conv = lambda x: x.astimezone(timezone.utc).replace(tzinfo=None) + timedelta(minutes=off)  # noqa: E731
+
+    def conv(value: datetime) -> datetime:
+        return value.astimezone(timezone.utc).replace(tzinfo=None) + timedelta(minutes=off)
+
     return conv(s), conv(e)
 
 
 def _bounds_db(day: str, partial: bool):
     """بازه‌ی روز تهران → datetime ساده در منطقه‌ی زمانی دیتابیس (پیش‌فرض UTC)."""
-    cfg = load_config()["sales"]
-    off = int(cfg.get("db_tz_offset_minutes", 0))
-    d = date.fromisoformat(day)
-    s = datetime(d.year, d.month, d.day, tzinfo=TEHRAN)
-    e = s + timedelta(days=1)
-    if partial:
-        e = min(e, datetime.now(TEHRAN))
-    conv = lambda x: x.astimezone(timezone.utc).replace(tzinfo=None) + timedelta(minutes=off)  # noqa: E731
-    return conv(s), conv(e)
+    return _bounds_days(day, day, partial)
 
 
 # ───────────────────────────── ثبت پیوست‌ها ─────────────────────────────
@@ -739,15 +739,17 @@ def classify(rows: list[dict], cfg: dict) -> dict:
 
 def wallet_income(d1: str, d2: str, partial: bool) -> tuple[int, int]:
     """مجموع و تعداد شارژهای کیف پول نماینده‌ها در بازه‌ی روزهای تهران (جزو فروش حساب می‌شود)."""
-    a = date.fromisoformat(d1)
-    b = date.fromisoformat(d2)
-    s = datetime(a.year, a.month, a.day, tzinfo=TEHRAN).timestamp()
-    e = (datetime(b.year, b.month, b.day, tzinfo=TEHRAN) + timedelta(days=1)).timestamp()
+    start, end = _day_window(d1, d2)
+    s, e = start.timestamp(), end.timestamp()
     if partial:
         e = min(e, _time.time())
-    items = [x for x in load_config().get("wallet_income", []) if s <= float(x["ts"]) < e]
-    # شارژها مثبت و کسرهای ادمین (اصلاح شارژ اشتباه) منفی‌اند؛ جمع خالص حساب می‌شود، «تعداد» فقط شارژهاست
-    return sum(int(x["amount"]) for x in items), sum(1 for x in items if int(x["amount"]) > 0)
+    net = count = 0
+    for item in load_config().get("wallet_income", []):
+        if s <= float(item["ts"]) < e:
+            amount = int(item["amount"])
+            net += amount
+            count += amount > 0  # کسرهای ادمین در جمع خالص می‌آیند، نه در تعداد شارژ
+    return net, count
 
 
 def rep_daily_sales(rid: str, days: int = 7) -> list[dict]:
@@ -867,10 +869,11 @@ def compute_range(d1: str, d2: str, partial: bool) -> dict:
     return compute_rows(rows, w, n, panel_usage_bytes(d1, d2, partial), unused_gb(rows))
 
 
-def compute_rows(rows: list[dict], wallet: int = 0, wallet_n: int = 0, usage_bytes: float | None = None, unused: float | None = None) -> dict:
+def compute_rows(rows: list[dict], wallet: int = 0, wallet_n: int = 0, usage_bytes: float | None = None,
+                 unused: float | None = None, *, sales_config: dict | None = None) -> dict:
     """wallet = جمع خالص شارژ کیف پول نماینده‌ها (تومان). به گیگ همکاری تبدیل می‌شود (مبلغ ÷ قیمت هر گیگ همکاری، مثلاً ۳٬۰۰۰)
     و مثل فروش همکاری هم در درآمد و هم در هزینه‌ی خرید حجم حساب می‌شود."""
-    cfg = load_config()["sales"]
+    cfg = load_config()["sales"] if sales_config is None else sales_config
     cl = classify(rows, cfg)
     price = {(int(p["gb"]), int(p["months"])): int(p["price"]) for p in cfg["single_prices"]}
     rate = fallback_rate(cfg)
@@ -1065,11 +1068,23 @@ def daily_series(days: int = 30) -> dict:
             continue
         d = datetime.fromtimestamp(ts, TEHRAN).strftime("%Y-%m-%d")
         by_day.setdefault(d, []).append(r)
+    cfg = load_config()
+    start, end = _day_window(d1, today)
+    start_ts, end_ts = start.timestamp(), min(end.timestamp(), _time.time())
+    wallet_net, wallet_count = Counter(), Counter()
+    for item in cfg.get("wallet_income", []):
+        ts = float(item["ts"])
+        if start_ts <= ts < end_ts:
+            day = datetime.fromtimestamp(ts, TEHRAN).date().isoformat()
+            amount = int(item["amount"])
+            wallet_net[day] += amount
+            wallet_count[day] += amount > 0
+
     out = []
     for i in range(days):
         d = shift_day(d1, i)
-        w, n = wallet_income(d, d, d >= today)
-        res = compute_rows(by_day.get(d, []), w, n)
+        w, n = wallet_net[d], wallet_count[d]
+        res = compute_rows(by_day.get(d, []), w, n, sales_config=cfg["sales"])
         cl = res["cl"]
         cnt = sum(cl["ham"].values()) + sum(cl["single"].values()) + sum(cl["extra"].values())
         out.append({"day": d, "date": jdate(d, False), "income": int(round(res["income"])),
@@ -1089,10 +1104,19 @@ def set_plan(gb: int, months: int, price: int) -> None:
 
 def resolve_range(day: str = "today", d_from: str = "", d_to: str = "") -> tuple[str, str]:
     """انتخاب گزارش (today|yesterday|week|month|lmonth|YYYY-MM-DD یا from/to) ← (روز شروع، روز پایان) میلادی. خطا: ValueError."""
+    def iso_day(value: str) -> str:
+        normalized = date.fromisoformat(value).isoformat()
+        if normalized != value:
+            raise ValueError("expected YYYY-MM-DD")
+        return normalized
+
     today = tehran_day()
-    if d_from and d_to:
-        shift_day(d_from, 0); shift_day(d_to, 0)
-        a, b = sorted((d_from, d_to))
+    if d_from or d_to:
+        if not d_from or not d_to:
+            raise ValueError("both range endpoints are required")
+        a, b = sorted((iso_day(d_from), iso_day(d_to)))
+        if a > today:
+            raise ValueError("range starts in the future")
         return a, min(b, today)
     if day == "week":
         return shift_day(today, -6), today
@@ -1101,8 +1125,9 @@ def resolve_range(day: str = "today", d_from: str = "", d_to: str = "") -> tuple
     if day == "lmonth":
         m = jmonths(2)[1]
         return m["from"], m["to"]
-    d = {"today": today, "yesterday": shift_day(today, -1)}.get(day, day)
-    shift_day(d, 0)
+    d = iso_day({"today": today, "yesterday": shift_day(today, -1)}.get(day, day))
+    if d > today:
+        raise ValueError("date is in the future")
     return d, d
 
 

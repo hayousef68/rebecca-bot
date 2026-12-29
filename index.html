@@ -2002,6 +2002,12 @@ nav button.on::after { animation: indIn .42s var(--ease-spring); }
 .tgt-legend div { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-sm); }
 .tgt-legend span { color: var(--mu); }
 .tgt-legend b { font-variant-numeric: tabular-nums; }
+/* جدول‌های تحلیل فروش، با اسکرول مستقل روی صفحهٔ کوچک */
+.sales-table-wrap { overflow-x: auto; margin: 8px 0; }
+.sales-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); white-space: nowrap; }
+.sales-table th, .sales-table td { padding: 7px 10px; text-align: start; border-bottom: 1px solid var(--line); }
+.sales-table thead th { color: var(--mu); }
+.sales-table-wrap:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 .tgt-wrap { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .tgt-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--tx) 9%, transparent); overflow: hidden; margin-top: 4px; }
 .tgt-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ac), var(--ac2)); transition: width .9s var(--ease-out); }
@@ -2970,7 +2976,7 @@ function accessCards() {
   return { staff, ip, pause };
 }
 /* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
-const UI_VERSION = '3.5';
+const UI_VERSION = '3.7';
 const goTool = (id, set) => { if (feat('ui_tools')) { S.toolAt = id; go('tools'); } else { S.setOpen = set; go('set'); } };   // «ابزار» خاموش است: همان بخش در تنظیمات باز می‌شود
 function quickStrip() {
   if (!feat('ui_strip')) return null;
@@ -3749,8 +3755,11 @@ function svgLineChart(data) {
     const C = _chartColors();
     const W = 340, H = 140, padTop = 18, padBot = 24, padL = 6, padR = 6;
     const chartW = W - padL - padR, chartH = H - padTop - padBot;
-    const maxV = Math.max(...data.map(d => d.value), 1);
-    const pts = data.map((d, i) => ({ x: padL + (i / Math.max(1, data.length - 1)) * chartW, y: padTop + chartH - (d.value / maxV) * chartH }));
+    const values = data.map(d => d.value);
+    const minV = Math.min(...values, 0), maxV = Math.max(...values, 0);
+    const yFor = v => padTop + chartH - ((v - minV) / (maxV - minV || 1)) * chartH;
+    const zeroY = yFor(0);
+    const pts = data.map((d, i) => ({ x: padL + (i / Math.max(1, data.length - 1)) * chartW, y: yFor(d.value) }));
     let linePath = '';
     if (pts.length === 1) {
         linePath = `M ${pts[0].x} ${pts[0].y} L ${pts[0].x} ${pts[0].y}`;
@@ -3761,13 +3770,14 @@ function svgLineChart(data) {
             linePath += ` C ${cx} ${p.y}, ${cx} ${c.y}, ${c.x} ${c.y}`;
         }
     }
-    const areaPath = linePath + ` L ${pts[pts.length - 1].x} ${padTop + chartH} L ${pts[0].x} ${padTop + chartH} Z`;
+    const areaPath = linePath + ` L ${pts[pts.length - 1].x} ${zeroY} L ${pts[0].x} ${zeroY} Z`;
     let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">`;
     svg += `<defs><linearGradient id="lg-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${C.ac}" stop-opacity="0.35"/><stop offset="100%" stop-color="${C.ac}" stop-opacity="0"/></linearGradient><linearGradient id="lg-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${C.ac}"/><stop offset="100%" stop-color="${C.ac2}"/></linearGradient></defs>`;
     for (let i = 0; i <= 3; i++) {
         const y = padTop + (chartH * i / 3);
         svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${C.line}" stroke-dasharray="3 3" opacity="0.4"/>`;
     }
+    if (minV < 0) svg += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="${C.mu}" stroke-dasharray="4 3"/>`;
     svg += `<path d="${areaPath}" fill="url(#lg-area)"/>`;
     svg += `<path d="${linePath}" fill="none" stroke="url(#lg-line)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (pts.length) {
@@ -3777,7 +3787,8 @@ function svgLineChart(data) {
     const step = Math.max(1, Math.ceil(data.length / 6));
     data.forEach((d, i) => {
         if (i % step === 0 || i === data.length - 1) {
-            svg += `<text x="${pts[i].x}" y="${H - 6}" text-anchor="middle" fill="${C.mu}" font-size="9">${_esc(d.label)}</text>`;
+            const align = i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle';
+            svg += `<text x="${pts[i].x}" y="${H - 6}" text-anchor="${align}" fill="${C.mu}" font-size="9">${_esc(d.label)}</text>`;
         }
     });
     svg += `</svg>`;
@@ -4266,33 +4277,112 @@ async function vHome(mode) {
     } catch (e) { svcBox.replaceChildren(h('h2', {}, '👥 کاربران فعال هر سرویس'), h('p', { class: 'err' }, e.message)); }
   };
 
-  /* ─── نمودار روند فروش روزانه (۷/۳۰/۹۰ روز) — داده از /api/report/series ─── */
-  const trendBox = h('div', { class: 'card' }, h('h2', {}, '📈 روند فروش روزانه'), h('p', { class: 'hint' }, 'در حال بارگذاری…'));
-  let trendDays = 30;
-  const loadTrend = async (days) => {
+  // نمودار و مقایسه از یک پاسخ استفاده می‌کنند؛ هر دو بازهٔ مقایسه فقط روزهای کامل تهران‌اند.
+  const metrics = [
+    ['income', 'درآمد', 'تومان'], ['cost', 'هزینه', 'تومان'], ['profit', 'سود خالص', 'تومان'],
+    ['count', 'تعداد فروش', ''], ['wallet', 'خالص شارژ نماینده‌ها', 'تومان'],
+  ];
+  const valueOf = (row, key) => key === 'profit' ? row.income - row.cost : row[key];
+  const totalOf = (rows, key) => rows.reduce((sum, row) => sum + valueOf(row, key), 0);
+  const signed = value => (value > 0 ? '+' : '') + fa(value);
+  const fmt = (value, unit) => fa(value) + (unit ? ' ' + unit : '');
+  function pickSelect(id, label, options, current, onChange) {
+    const sel = h('select', { id, onchange: e => onChange(e.target.value) },
+      options.map(([key, text]) => h('option', { value: key }, text)));
+    sel.value = current;
+    return h('div', {}, h('label', { for: id }, label), sel);
+  }
+  function salesTable(label, headings, rows) {
+    return h('div', { class: 'sales-table-wrap', tabindex: 0, role: 'region', 'aria-label': label },
+      h('table', { class: 'sales-table', 'aria-label': label },
+        h('thead', {}, h('tr', {}, headings.map(text => h('th', { scope: 'col' }, text)))),
+        h('tbody', {}, rows.map(([key, ...cells]) => h('tr', {}, h('th', { scope: 'row' }, key),
+          cells.map(text => h('td', {}, h('bdi', {}, text))))))));
+  }
+  let trendDays = 30, comparisonDays = 7, metric = 'income', snapshot = null, request = 0;
+  const trendBody = h('div', { 'aria-busy': 'true' }, h('p', { class: 'hint', role: 'status' }, 'در حال بارگذاری…'));
+  const compBody = h('div', { 'aria-busy': 'true' }, h('p', { class: 'hint', role: 'status' }, 'در حال بارگذاری…'));
+  const csvDaily = h('button', { class: 'btn sm', type: 'button', disabled: true }, 'دانلود CSV روزانه');
+  const tableBody = h('div');
+  const daily = h('details', { class: 'item', hidden: true }, h('summary', {}, 'جدول روزانه'), tableBody);
+  const dayOptions = days => days.map(n => [n, `${fa(n)} روز`]);
+  const trendBox = h('section', { class: 'card', 'aria-labelledby': 'sales-trend-title' },
+    h('h2', { id: 'sales-trend-title' }, 'روند فروش روزانه'),
+    h('div', { class: 'row' },
+      pickSelect('sales-trend-days', 'بازهٔ نمودار', dayOptions([7, 30, 90]), trendDays, n => { trendDays = +n; loadTrend(); }),
+      pickSelect('sales-trend-metric', 'شاخص نمودار', metrics, metric, key => { metric = key; if (snapshot) drawTrend(); })),
+    trendBody, h('div', { class: 'btns' }, csvDaily), daily);
+  const comparisonBox = h('section', { class: 'card', 'aria-labelledby': 'sales-comparison-title' },
+    h('h2', { id: 'sales-comparison-title' }, 'مقایسهٔ دوره‌های فروش'),
+    pickSelect('sales-comparison-days', 'طول هر دوره', dayOptions([7, 14, 30]), comparisonDays, n => { comparisonDays = +n; loadTrend(); }),
+    h('p', { class: 'hint' }, 'آخرین روزهای کامل تهران در برابر دورهٔ هم‌اندازهٔ قبل؛ امروز در مقایسه حساب نمی‌شود.'), compBody);
+
+  function drawTrend() {
+    const rows = snapshot.days.slice(-trendDays);
+    const [, label, unit] = metrics.find(([key]) => key === metric);
+    const data = rows.map(row => ({ label: row.date.split('/').slice(1).join('/'), value: valueOf(row, metric) }));
+    const chart = h('div', { role: 'img', 'aria-label': `نمودار ${label} از ${rows[0].date} تا ${rows.at(-1).date}` });
+    chart.innerHTML = svgLineChart(data);
+    trendBody.replaceChildren(chart, h('p', { class: 'hint' },
+      `جمع ${label}: ${fmt(totalOf(rows, metric), unit)} · دادهٔ امروز تا این لحظه است.`));
+  }
+  function drawComparison() {
+    const complete = snapshot.days.filter(row => row.day < snapshot.to);
+    const recent = complete.slice(-comparisonDays), previous = complete.slice(-2 * comparisonDays, -comparisonDays);
+    if (previous.length !== comparisonDays) {
+      compBody.replaceChildren(h('p', { class: 'hint' }, 'برای مقایسهٔ این دو دوره دادهٔ کافی نیست.'));
+      return;
+    }
+    const period = rows => `${rows[0].date} تا ${rows.at(-1).date}`;
+    compBody.replaceChildren(h('p', { class: 'hint' }, `اخیر: ${period(recent)} · قبل: ${period(previous)}`),
+      salesTable('جدول مقایسهٔ فروش', ['شاخص', 'دورهٔ اخیر', 'دورهٔ قبل', 'اختلاف', 'تغییر٪'], metrics.map(([key, label, unit]) => {
+        const now = totalOf(recent, key), before = totalOf(previous, key), delta = now - before;
+        return [label, fmt(now, unit), fmt(before, unit), signed(delta), before > 0 ? signed(Math.round(delta * 1000 / before) / 10) + '٪' : '—'];
+      })), h('p', { class: 'hint' }, 'درصد تغییر فقط وقتی نمایش داده می‌شود که مقدار دورهٔ قبل مثبت باشد.'));
+  }
+  const shownRows = () => snapshot.days.slice(-trendDays);
+  const dailyHeadings = ['تاریخ شمسی', ...metrics.map(([, label, unit]) => label + (unit ? ` (${unit})` : ''))];
+  csvDaily.onclick = () => {
+    if (!snapshot) return;
+    const rows = shownRows();
+    const values = [['تاریخ میلادی', ...dailyHeadings], ...rows.map(row => [row.day, row.date, ...metrics.map(([key]) => valueOf(row, key))])];
+    const csv = values.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = h('a', { href: url, download: `sales-daily-${rows[0].day}-${rows.at(-1).day}.csv`, hidden: true });
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+  const loadTrend = async (force = false) => {
     if (!ANA) return;
-    if (days) trendDays = days;
-    const pills = h('div', { style: 'display:flex;gap:4px' },
-      [[7, '۷ روز'], [30, '۳۰ روز'], [90, '۹۰ روز']].map(([n, t]) => h('button', {
-        type: 'button', class: 'chip' + (trendDays === n ? ' on' : ''),
-        style: 'padding:2px 9px;font-size:11px;min-height:26px',
-        onclick: () => loadTrend(n)
-      }, t)));
-    const headRow = h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px' },
-      h('h2', { style: 'margin:0' }, '📈 روند فروش روزانه'), pills);
+    const needed = Math.max(trendDays, 2 * comparisonDays + 1);
+    const id = ++request;
     try {
-      const r = await api('/report/series?days=' + trendDays);
-      if (r.error || !r.days || !r.days.length) {
-        trendBox.replaceChildren(headRow, h('p', { class: 'hint' }, r.error ? 'برای نمودار فروش، اتصال دیتابیس پنل لازم است (ربات: /setdb).' : 'داده‌ای برای نمایش نیست.'));
-        return;
+      if (force || !snapshot || snapshot.days.length < needed) {
+        snapshot = null;
+        csvDaily.disabled = true; daily.hidden = true;
+        for (const body of [trendBody, compBody]) {
+          body.setAttribute('aria-busy', 'true');
+          body.replaceChildren(h('p', { class: 'hint', role: 'status' }, 'در حال بارگذاری…'));
+        }
+        const result = await api('/report/series?days=' + needed);
+        if (id !== request) return;
+        if (result.error) throw new Error('دادهٔ فروش در دسترس نیست؛ اتصال دیتابیس فروش را بررسی کنید.');
+        if (!result.days?.length) throw new Error('داده‌ای برای نمایش نیست.');
+        snapshot = result;
       }
-      const data = r.days.map(d => ({ label: d.date.split('/').slice(1).join('/'), value: d.income, title: `${d.date} — ${fa(d.income)} تومان (${fa(d.count)} فروش)` }));
-      const total = r.days.reduce((s, d) => s + d.income, 0);
-      const chart = h('div'); chart.innerHTML = svgLineChart(data);
-      trendBox.replaceChildren(headRow, chart,
-        h('p', { class: 'hint' }, `جمع ${fa(trendDays)} روز اخیر: ${fa(total)} تومان · آخرین روز: ${r.days[r.days.length - 1].date}`));
-    } catch (e) {
-      trendBox.replaceChildren(headRow, h('p', { class: 'err' }, e.message));
+      drawTrend(); drawComparison();
+      tableBody.replaceChildren(salesTable('جزئیات روزانهٔ فروش', dailyHeadings, shownRows().slice().reverse().map(row =>
+        [row.date + (row.day === snapshot.to ? ' (امروز تا این لحظه)' : ''), ...metrics.map(([key]) => fa(valueOf(row, key)))])));
+      daily.hidden = false; csvDaily.disabled = false;
+    } catch (error) {
+      if (id !== request) return;
+      snapshot = null;
+      daily.hidden = true; csvDaily.disabled = true;
+      for (const body of [trendBody, compBody]) {
+        body.replaceChildren(h('p', { class: 'err', role: 'status' }, error.message),
+          h('button', { class: 'btn sm', type: 'button', onclick: () => loadTrend(true) }, 'تلاش دوباره'));
+      }
+    } finally {
+      if (id === request) for (const body of [trendBody, compBody]) body.setAttribute('aria-busy', 'false');
     }
   };
 
@@ -4538,10 +4628,10 @@ async function vHome(mode) {
     qaBtn('shop', 'shop', 'فروشگاه', S.shopPend ? `${S.shopPend} مورد در انتظار` : 'سفارش‌ها و پرداخت‌ها', 'var(--ok)'), qaBtn('set', 'set', 'تنظیمات', S.pend ? `${S.pend} درخواست شارژ` : 'پنل‌ها، نماینده‌ها، امنیت', 'var(--warn)'));
   const head = h('div', { class: 'dash-head' }, h('div', {}, h('h2', {}, 'خوش آمدید 👋'), h('p', {}, 'نمای کلی فروش، کاربران و منابع سرور')));
   if (ANA) {
-    const anaHead = h('div', { class: 'dash-head' }, h('div', {}, h('h2', {}, 'تحلیل و آمار 📈'), h('p', {}, 'هدف فروش، روند فروش، توزیع کاربران و سلامت کانفیگ‌ها')));
+    const anaHead = h('div', { class: 'dash-head' }, h('div', {}, h('h2', {}, 'تحلیل و آمار 📈'), h('p', {}, 'هدف فروش، مقایسهٔ دوره‌ها، روند روزانه، توزیع کاربران و سلامت کانفیگ‌ها')));
     const anaRef = h('button', { class: 'chip', type: 'button' }, '🔄 بروزرسانی');
-    anaRef.onclick = () => { loadStats(); loadTrend(); loadTarget(); };
-    mount(homeSeg, anaHead, targetBox, trendBox, h('div', { class: 'sec' }, h('h2', {}, 'توزیع و سلامت'), anaRef), chartBox, buildCheckerCard());
+    anaRef.onclick = () => { loadStats(); loadTrend(true); loadTarget(); };
+    mount(homeSeg, anaHead, targetBox, comparisonBox, trendBox, h('div', { class: 'sec' }, h('h2', {}, 'توزیع و سلامت'), anaRef), chartBox, buildCheckerCard());
     return;
   }
   mount(pauseBar(), homeSeg, head, S.staff ? null : quickStrip(), S.staff ? null : quick, svcBox, saleBox, h('div', { class: 'sec' }, h('h2', {}, 'وضعیت پنل و سرور'), refB),

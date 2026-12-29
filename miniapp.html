@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>فروشگاه</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -29,6 +29,8 @@ button.s{background:var(--sec);color:var(--tx);border:1px solid var(--ln)}
 button.bad{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 30%,transparent)}
 button.sm{padding:7px 11px;font-size:13px;border-radius:10px}
 button.full{width:100%}
+button:focus-visible,input:focus-visible,.sheet:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 input{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:44px;outline:none;transition:border-color .15s}
 input:focus{border-color:var(--bt)}
 .card{background:var(--sec);border:1px solid var(--ln);border-radius:var(--r);padding:14px;margin-bottom:10px}
@@ -144,10 +146,11 @@ nav button.on{background:color-mix(in srgb,var(--bt) 18%,transparent);color:var(
 </style>
 </head>
 <body>
-<div id="app"><p class="mu" style="text-align:center;padding:48px 0">⏳ در حال بارگذاری فروشگاه…</p></div>
-<nav id="nav" hidden></nav>
+<main id="app"><p class="mu" role="status" style="text-align:center;padding:48px 0">⏳ در حال بارگذاری فروشگاه…</p></main>
+<nav id="nav" aria-label="بخش‌های فروشگاه" hidden></nav>
 <div id="modal"></div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" aria-hidden="true" hidden></div>
+<div id="announcement" class="sr-only" role="status" aria-atomic="true"></div>
 
 <script>
 'use strict';
@@ -164,7 +167,8 @@ const S = {
 
 const fa = n => (+n || 0).toLocaleString('fa-IR');
 const toman = n => fa(n) + ' تومان';
-const fdt = ts => ts ? new Date(ts * 1000).toLocaleString('fa-IR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const tehranDate = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fdt = ts => ts ? tehranDate.format(new Date(ts * 1000)) : '—';
 
 function haptic(type = 'light') {
   try {
@@ -191,6 +195,7 @@ let toastTm;
 function toast(msg, bad = false) {
   const t = document.getElementById('toast');
   t.textContent = msg;
+  document.getElementById('announcement').textContent = msg;
   t.className = 'toast' + (bad ? ' bad' : '');
   t.hidden = false;
   haptic(bad ? 'error' : 'light');
@@ -199,10 +204,26 @@ function toast(msg, bad = false) {
 }
 
 async function copyText(text, label = 'کپی شد ✓') {
-  try { await navigator.clipboard.writeText(text); }
-  catch {
-    const a = h('textarea', { value: text, style: 'position:fixed;opacity:0' });
-    document.body.append(a); a.select(); document.execCommand('copy'); a.remove();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const previous = document.activeElement;
+    const field = h('textarea', { value: text, readonly: true, tabindex: '-1', style: 'position:fixed;opacity:0' });
+    (document.querySelector('[role="dialog"]') || document.body).append(field);
+    let copied = false;
+    try {
+      field.select();
+      copied = document.execCommand('copy');
+    } catch {
+      // بعضی مرورگرها اجازهٔ دسترسی به کلیپ‌بورد را نمی‌دهند.
+    } finally {
+      field.remove();
+      if (previous && previous.isConnected) previous.focus();
+    }
+    if (!copied) {
+      toast('کپی نشد؛ متن را دستی انتخاب و کپی کنید.', true);
+      return;
+    }
   }
   toast(label);
 }
@@ -235,25 +256,63 @@ function stopTimers() {
   if (S.cdTimer) { clearInterval(S.cdTimer); S.cdTimer = null; }
 }
 
-function closeModal() {
+let modalOpener = null;
+let modalActive = false;
+let qrUrl = null;
+
+function resetModalResources() {
   stopTimers();
+  if (qrUrl) { URL.revokeObjectURL(qrUrl); qrUrl = null; }
+}
+
+function closeModal() {
+  if (!modalActive) return;
+  resetModalResources();
+  modalActive = false;
   document.getElementById('modal').replaceChildren();
-  try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch {}
+  document.getElementById('app').inert = false;
+  document.getElementById('nav').inert = false;
+  try {
+    if (tg && tg.BackButton) {
+      tg.BackButton.hide();
+      tg.BackButton.offClick(closeModal);
+    }
+  } catch {}
+  const navCurrent = document.querySelector('#nav [aria-current="page"]');
+  if (modalOpener && modalOpener.isConnected) modalOpener.focus();
+  if (document.activeElement === document.body && navCurrent) navCurrent.focus();
+  modalOpener = null;
 }
 
 function openModal(title, ...content) {
-  stopTimers();
-  const closeB = h('button', { class: 's sm', type: 'button', onclick: closeModal }, '✕');
-  const sheet = h('div', { class: 'sheet', onclick: e => e.stopPropagation() },
-    h('div', { class: 'sheet-bar' }),
-    h('h3', {}, h('span', {}, title), closeB),
-    ...content);
+  resetModalResources();
+  const alreadyOpen = modalActive;
+  if (!alreadyOpen) modalOpener = document.activeElement;
+  modalActive = true;
+  const closeB = h('button', { class: 's sm', type: 'button', 'aria-label': 'بستن پنجره', onclick: closeModal }, '✕');
+  const sheet = h('div', {
+    class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title',
+    onclick: e => e.stopPropagation(),
+    onkeydown: e => {
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); return; }
+      if (e.key !== 'Tab') return;
+      const items = [...sheet.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+        .filter(el => !el.matches(':disabled') && el.tabIndex >= 0 && el.getClientRects().length);
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    },
+  }, h('div', { class: 'sheet-bar' }),
+    h('h3', {}, h('span', { id: 'modal-title' }, title), closeB), ...content);
   const wrap = h('div', { class: 'backdrop', onclick: closeModal }, sheet);
   document.getElementById('modal').replaceChildren(wrap);
+  closeB.focus();
+  document.getElementById('app').inert = true;
+  document.getElementById('nav').inert = true;
   try {
-    if (tg && tg.BackButton) {
-      tg.BackButton.show();
+    if (!alreadyOpen && tg && tg.BackButton) {
       tg.BackButton.onClick(closeModal);
+      tg.BackButton.show();
     }
   } catch {}
   return sheet;
@@ -262,7 +321,7 @@ function openModal(title, ...content) {
 async function showQrModal(title, text) {
   const box = h('div', { style: 'text-align:center;padding:12px 0' }, h('p', { class: 'mu' }, '⏳ در حال ساخت QR…'));
   openModal('🖼 کد QR — ' + title, box,
-    h('div', { class: 'codebox', onclick: () => copyText(text, 'لینک کپی شد ✓') }, text),
+    h('button', { class: 'codebox full', type: 'button', 'aria-label': 'کپی لینک اشتراک', onclick: () => copyText(text, 'لینک کپی شد ✓') }, text),
     h('button', { class: 'full', type: 'button', onclick: () => copyText(text, 'لینک کپی شد ✓') }, '📋 کپی لینک اشتراک'));
   try {
     const r = await fetch('/api/mini/qr', {
@@ -271,10 +330,12 @@ async function showQrModal(title, text) {
       body: JSON.stringify({ init: (tg && tg.initData) || '', text }),
     });
     if (!r.ok) throw new Error('خطا در ساخت QR');
-    const url = URL.createObjectURL(await r.blob());
-    box.replaceChildren(h('img', { class: 'qrimg', src: url, alt: 'QR' }));
+    const image = await r.blob();
+    if (!box.isConnected) return;
+    qrUrl = URL.createObjectURL(image);
+    box.replaceChildren(h('img', { class: 'qrimg', src: qrUrl, alt: 'کد QR اشتراک' }));
   } catch (e) {
-    box.replaceChildren(h('p', { class: 'mu' }, '⚠️ ' + e.message));
+    if (box.isConnected) box.replaceChildren(h('p', { class: 'mu', role: 'alert' }, '⚠️ ' + e.message));
   }
 }
 
@@ -286,7 +347,7 @@ function showSuccessModal(title, infoLines, sub = '', happ = '') {
   if (sub) {
     items.push(
       h('p', { class: 'mu', style: 'margin:8px 0 2px' }, '🔗 لینک اشتراک (برای کپی لمس کنید):'),
-      h('div', { class: 'codebox', onclick: () => copyText(sub, 'لینک اشتراک کپی شد ✓') }, sub),
+      h('button', { class: 'codebox full', type: 'button', 'aria-label': 'کپی لینک اشتراک', onclick: () => copyText(sub, 'لینک اشتراک کپی شد ✓') }, sub),
       h('div', { class: 'btns' },
         h('button', { type: 'button', onclick: () => copyText(sub, 'لینک اشتراک کپی شد ✓') }, '📋 کپی لینک'),
         happ ? h('button', { class: 'g', type: 'button', onclick: () => { if (tg && tg.openLink) tg.openLink(happ); else window.open(happ, '_blank'); } }, '📲 افزودن به Happ') : null,
@@ -631,19 +692,25 @@ const NAV_ITEMS = [
 
 function svgIc(d) {
   const w = document.createElement('span');
-  w.innerHTML = `<svg viewBox="0 0 24 24">${d}</svg>`;
+  w.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
   return w.firstChild;
 }
 
 function renderNav() {
   const nav = document.getElementById('nav');
   nav.hidden = false;
-  nav.replaceChildren(...NAV_ITEMS.map(([k, label, ic]) =>
-    h('button', {
-      class: S.tab === k ? 'on' : '',
-      type: 'button',
+  if (!nav.childElementCount) {
+    nav.replaceChildren(...NAV_ITEMS.map(([k, label, ic]) => h('button', {
+      type: 'button', 'aria-controls': 'app', 'data-section': k,
       onclick: () => { S.tab = k; haptic('light'); renderApp(); window.scrollTo(0, 0); },
     }, svgIc(ic), label)));
+  }
+  for (const btn of nav.children) {
+    const active = S.tab === btn.dataset.section;
+    btn.classList.toggle('on', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  }
 }
 
 function renderHero(d) {
@@ -887,7 +954,7 @@ async function load(silent = false) {
     return;
   }
   if (!silent) {
-    app.replaceChildren(h('p', { class: 'mu', style: 'text-align:center;padding:48px 0' }, '⏳ در حال بارگذاری فروشگاه…'));
+    app.replaceChildren(h('p', { class: 'mu', role: 'status', style: 'text-align:center;padding:48px 0' }, '⏳ در حال بارگذاری فروشگاه…'));
   }
   try {
     S.data = await api('/me');

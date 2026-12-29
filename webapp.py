@@ -681,7 +681,7 @@ def _rep_range(day: str, d_from: str, d_to: str) -> tuple[str, str]:
     try:
         return sales.resolve_range(day, d_from, d_to)
     except ValueError:
-        raise HTTPException(400, "تاریخ نامعتبر؛ today / yesterday / week / month / lmonth / YYYY-MM-DD")
+        raise HTTPException(400, "تاریخ نامعتبر؛ برای بازه هر دو تاریخ شروع و پایان را با قالب YYYY-MM-DD وارد کنید. شروع بازه نمی‌تواند در آینده باشد.")
 
 
 @app.get("/api/report/list", dependencies=[Depends(guard)])
