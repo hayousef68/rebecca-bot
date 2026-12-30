@@ -14,6 +14,7 @@ import os
 import pickle
 import re
 import secrets
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -24,7 +25,7 @@ try:                                  # قفل فایل بین پروسه‌ها
     import fcntl
 except ImportError:                   # ویندوز
     fcntl = None
-from urllib.parse import quote, urlsplit
+from urllib.parse import unquote, quote, urlsplit
 
 import httpx
 
@@ -1537,6 +1538,8 @@ def parse_user_spec(prefix: str = "", start: int | None = None, end: int | None 
 
 def assign_users(rid: str, pid: str, names: list[str]) -> int:
     """کاربرها را به نماینده نسبت می‌دهد (اگر قبلاً مال نماینده‌ی دیگری بود، منتقل می‌شود). تعداد را برمی‌گرداند."""
+    pins_clear(pid, names)
+
     def mut(c):
         if rid not in c["reps"]:
             raise ValueError("نماینده پیدا نشد.")
@@ -2363,6 +2366,34 @@ def _strip_dashboard(url: str) -> str:
     return url.rstrip("/")
 
 
+# رفع خطای 409 «Username has been reassigned» ربکا ۱.۱۱+ (کاربرِ هم‌نامِ کاربرِ حذف‌شده).
+# فقط برای درخواست‌های پنل ادمین و نماینده روشن می‌شود؛ فروشگاه مشتری و کارهای خودکار همان خطا را می‌گیرند،
+# چون رکوردشان فقط نام کاربری است و ممکن است مال صاحب قبلیِ آن نام باشد.
+ALLOW_ID_FALLBACK = contextvars.ContextVar("allow_id_fallback", default=False)
+# برای نماینده: اولین IDی که برای هر نام دیده شد ثبت می‌شود؛ اگر بعداً آن نام به اشتراک دیگری برسد، عملیات متوقف می‌شود
+PIN_USER_ID = contextvars.ContextVar("pin_user_id", default=False)
+
+
+def _pins(sql: str, args: tuple):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uid_pins.db")
+    con = sqlite3.connect(path, timeout=10)
+    try:
+        with con:
+            con.execute("CREATE TABLE IF NOT EXISTS pins(pid TEXT, name TEXT, uid INTEGER, PRIMARY KEY(pid, name))")
+            return con.execute(sql, args).fetchone()
+    finally:
+        con.close()
+
+
+def pins_clear(pid: str, names) -> None:
+    """وقتی ادمین کاربر را دوباره اختصاص می‌دهد یا نامی تازه ساخته می‌شود، قفل قبلی برداشته می‌شود."""
+    for n in names:
+        _pins("DELETE FROM pins WHERE pid=? AND name=?", (str(pid), str(n).lower()))
+
+
+_BY_NAME = re.compile(r"^/api/user/([^/]+)(/.*)?$")
+
+
 class RebeccaClient:
     LOGIN_PATHS = ("/api/admin/token", "/dashboard/api/admin/token", "/api/v1/admin/token")
     SERVICE_PATHS = ("/api/services", "/api/service", "/api/v1/services")
@@ -2478,6 +2509,17 @@ class RebeccaClient:
                 attempt += 1
                 await asyncio.sleep(0.5 * attempt)
                 continue
+            if r.status_code == 409 and ALLOW_ID_FALLBACK.get() and "reassigned" in _detail(r):
+                m = _BY_NAME.match(path)
+                if m:
+                    uid = await self._live_user_id(unquote(m.group(1)))
+                    by_id = f"/api/users/by-id/{uid}{m.group(2) or ''}"
+                    try:
+                        return await self.request(method, by_id, retries=retries, **kw)
+                    except RebeccaError as e:
+                        if method == "PUT" and e.status == 405:
+                            return await self.request("PATCH", by_id, retries=retries, **kw)
+                        raise
             if r.status_code >= 400:
                 raise RebeccaError(_detail(r), r.status_code)
             if not r.content:
@@ -2486,6 +2528,27 @@ class RebeccaClient:
                 return r.json()
             except ValueError:
                 return {}
+
+    async def _live_user_id(self, username: str) -> int:
+        """شناسه‌ی تنها کاربرِ حذف‌نشده با دقیقاً همین نام؛ در حالت مبهم هیچ عملیاتی انجام نمی‌شود."""
+        ids, off = set(), 0
+        while off < 2000:
+            res = await self.request("GET", "/api/users", params={"search": username, "offset": off, "limit": 200})
+            users = res.get("users", [])
+            ids.update(u["id"] for u in users if u.get("id") is not None and u.get("status") != "deleted"
+                       and str(u.get("username") or "").lower() == username.lower())
+            off += 200
+            if len(users) < 200:
+                break
+        if len(ids) != 1:
+            raise RebeccaError(f"کاربر فعالِ «{username}» به‌صورت یکتا پیدا نشد؛ از داشبورد ربکا اقدام کنید.", 409)
+        uid = int(ids.pop())
+        if PIN_USER_ID.get():
+            key = (str(self.pid), username.lower())
+            _pins("INSERT OR IGNORE INTO pins VALUES(?,?,?)", key + (uid,))
+            if _pins("SELECT uid FROM pins WHERE pid=? AND name=?", key)[0] != uid:
+                raise RebeccaError(f"نام «{username}» به اشتراک دیگری رسیده است؛ برای جلوگیری از اشتباه متوقف شد. به ادمین اطلاع دهید.", 409)
+        return uid
 
     # ── توابع سطح بالا ──
     @staticmethod
@@ -2936,6 +2999,9 @@ def _hist_read() -> list[dict]:
 
 def hist_add_many(items: list[dict]) -> None:
     """ثبت چند رویداد با یک بار نوشتن فایل. هیچ‌وقت خطا نمی‌دهد."""
+    for it in items:                       # ساخت تازه با همین نام: قفل قبلی دیگر معتبر نیست
+        if it.get("k") == "new":
+            pins_clear(it.get("pid", ""), [it.get("u", "")])
     try:
         now = time.time()
         rows = []

@@ -903,6 +903,19 @@ def rep_guard(request: Request):
     return r
 
 
+@app.middleware("http")
+async def _id_fallback_for_panels(request: Request, call_next):
+    """فقط مسیرهای پنل ادمین و نماینده اجازه دارند کاربر را با ID صدا بزنند (رفع خطای reassigned)."""
+    p = request.url.path
+    rep = p.startswith("/api/rep/")
+    tok = C.ALLOW_ID_FALLBACK.set(rep or p.startswith(("/api/user/", "/api/users")))
+    C.PIN_USER_ID.set(rep)
+    try:
+        return await call_next(request)
+    finally:
+        C.ALLOW_ID_FALLBACK.reset(tok)
+
+
 _FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
@@ -940,7 +953,8 @@ async def rep_users(offset: int = Query(0, ge=0, le=100000), limit: int = Query(
                 if can_np:
                     d["next_plans"] = [{"gb": x["gb"], "days": x["days"]} for x in C.next_plans_view(raw)]
                 return d
-            except C.RebeccaError:        # حذف‌شده از پنل یا خطای موقت
+            except C.RebeccaError as e:   # حذف‌شده از پنل یا خطای موقت
+                C.log.warning("rep users %s: %s", u, e)
                 return None
     res = [x for x in await asyncio.gather(*(one(p, u) for p, u in page)) if x]
     return {"users": res, "total": len(items), "missing": len(page) - len(res)}

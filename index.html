@@ -2108,7 +2108,7 @@ input[type=search]:placeholder-shown { direction:rtl; text-align:right; }
 </head>
 <body>
 <div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۳</small></div></div>
+<div id="sbbrand" aria-hidden="true"><span class="logo">R</span><div><b>ربکا</b><small>پنل مدیریت · نسخه ۳.۸</small></div></div>
 <header><h1><span class="logo">R</span><span class="ttl">پنل مدیریت ربکا</span><span id="pgtitle"><span>پنل مدیریت ربکا</span><small id="pgdate"></small></span></h1><div class="hdr-tools"><button id="cmdbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="جستجو و فرمان سریع (Ctrl+K)" aria-label="فرمان سریع">🔎</button><button id="privbtn" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="حالت حریم خصوصی (تار کردن مبالغ)" aria-label="حالت حریم خصوصی">👁</button><select id="psel" hidden aria-label="پنل فعال" style="min-height:36px;padding:2px 10px;width:auto;max-width:150px;font-size:var(--fs-sm);border-radius:11px"></select><span id="conn" class="pill">…</span><button id="notifbtn" class="pill" type="button" hidden style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" title="مرکز اعلان‌ها" aria-label="مرکز اعلان‌ها">🔔<i id="notifbadge" class="nbadge" hidden></i></button><button id="themebtn" class="pill theme-btn" type="button" aria-label="تغییر قالب" title="تغییر تم رنگی"><span class="tdot"></span></button><button id="deskbtn" class="pill deskbtn" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="حالت نمایش">🖥 دسکتاپ</button><button id="out" class="pill" type="button" style="cursor:pointer;font:inherit;font-size:var(--fs-xs)" aria-label="خروج">خروج</button></div></header>
 <div id="alertbar"></div>
 <main id="view"></main>
@@ -2976,7 +2976,7 @@ function accessCards() {
   return { staff, ip, pause };
 }
 /* ───────── نسخه ۳.۱: نوار میان‌بر و صفحه‌ی «ابزار» ───────── */
-const UI_VERSION = '3.7';
+const UI_VERSION = '3.8';
 const goTool = (id, set) => { if (feat('ui_tools')) { S.toolAt = id; go('tools'); } else { S.setOpen = set; go('set'); } };   // «ابزار» خاموش است: همان بخش در تنظیمات باز می‌شود
 function quickStrip() {
   if (!feat('ui_strip')) return null;
@@ -3856,6 +3856,7 @@ async function repApp(me) {
       const pages = Math.ceil(r.total / PAGE), cur = Math.floor(R.off / PAGE) + 1;
       info.className = 'hint';
       info.textContent = r.total ? (R.q ? `${r.total} نتیجه برای «${R.q}»` : `${r.total} کاربر`) + (pages > 1 ? ` · صفحه ${cur} از ${pages}` : '') : (R.q ? `برای «${R.q}» کاربری پیدا نشد.` : 'هنوز کاربری به شما اختصاص داده نشده است.');
+      if (r.missing) { info.textContent += ` · ⚠️ ${r.missing} اشتراک از پنل خوانده نشد (حذف شده یا خطا)؛ به ادمین اطلاع دهید.`; info.className = 'err'; }
     } catch (e) { if (my !== seq) return; info.textContent = e.message; info.className = 'err'; }
     list.style.opacity = 1;
   }
